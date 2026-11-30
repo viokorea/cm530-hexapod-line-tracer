@@ -1,0 +1,275 @@
+"""Collect CM-530 serial bytes and decode lab-cal protocol 1 into per-run CSVs."""
+
+import argparse
+import csv
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import re
+import subprocess
+import threading
+import time
+
+
+BAUD = 57600
+JOINTS = {16: "LF_hip", 6: "LF_knee", 12: "LM_hip", 1: "LM_knee", 5: "LR_hip", 9: "LR_knee",
+          4: "RR_hip", 14: "RR_knee", 11: "RM_hip", 10: "RM_knee", 2: "RF_hip", 3: "RF_knee"}
+PREFIX = ("time_ms", "seq", "boot_index", "host_monotonic_ns")
+RECORDS = {
+    "I": ("ir", ("left_adc", "right_adc")),
+    "S": ("servo_response", ("joint_id", "goal_ticks", "present_ticks", "speed", "valid")),
+    "C": ("commands", ("halfstep", "phase", "joint_id", "goal_ticks", "speed")),
+    "J": ("joint_feedback", ("halfstep", "phase", "joint_id", "present_ticks", "valid")),
+    "P": ("phase_events", ("halfstep", "phase", "event", "fsm_state")),
+    "Y": ("sync_events", ("event_id", "led_state")),
+    "A": ("actions", ("halfstep", "left_ticks", "right_ticks")),
+    "R": ("job_events", ("job", "result")),
+}
+EXTRAS = {"I": ("sample_index", "sensor", "offset_mm", "height_mm", "surface"), "S": ("joint", "goal_sent_ms")}
+JOBS = ("idle", "ir", "servo", "gait", "track", "home", "sync")
+RESULTS = ("start", "done", "abort", "fault", "limit", "bad_command")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
+
+
+def write_metadata(path, metadata):
+    staging = path.with_suffix(".tmp")
+    staging.write_text(json.dumps(metadata, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    staging.replace(path)
+
+
+class Capture:
+    def __init__(self, directory, metadata, *, display=False):
+        self.directory = directory
+        self.metadata = metadata
+        self.display = display
+        self.streams = []
+        self.raw = (directory / "serial_raw.log").open("wb")
+        self.csv = {kind: self.writer(name, PREFIX + fields + EXTRAS.get(kind, ()))
+                    for kind, (name, fields) in RECORDS.items()}
+        self.host = self.writer("host_events", ("host_monotonic_ns", "kind", "text"))
+        self.legacy = self.writer("legacy_ir", ("host_monotonic_ns", "sample", "position", "motion", "phase", "ir_I", "ir_IV"))
+        self.stats = dict(packets=0, missing_packets=0, malformed_packets=0, duplicate_or_out_of_order=0,
+                          resets=0, initial_seq=None, serial_bytes=0, buffered_tail_bytes=0)
+        self.last = None
+        self.boot = 0
+        self.ir_index = 0
+        self.goals = {}
+        self.job_start_ms = None
+        self.job_bytes = 0
+        self.jobs = []
+        write_metadata(directory / "metadata.yaml", metadata)
+
+    def writer(self, name, header):
+        stream = (self.directory / f"{name}.csv").open("w", encoding="utf-8", newline="")
+        self.streams.append(stream)
+        writer = csv.writer(stream)
+        writer.writerow(header)
+        return writer
+
+    def handle(self, raw, stamp):
+        self.raw.write(raw)
+        self.stats["serial_bytes"] += len(raw)
+        if not raw.endswith(b"\n"):
+            self.stats["buffered_tail_bytes"] += len(raw)
+            return
+        if not raw.startswith(b"@L,"):
+            text = raw.decode("utf-8", errors="replace").strip()
+            if re.fullmatch(r"\d+,[a-z_]+,[a-z_]+,[a-z_]+,\d+,\d+", text):
+                self.legacy.writerow((stamp, *text.split(",")))
+            elif self.display and text:
+                print(text, flush=True)
+            return
+        try:
+            _, seq_text, time_text, kind, *values = raw.decode("ascii").strip().split(",")
+            seq, mcu = int(seq_text), int(time_text)
+            fields = [int(value) for value in values]
+            if (kind not in self.csv or len(fields) != len(RECORDS[kind][1]) or
+                    not 0 <= seq <= 0xFFFFFFFF or not 0 <= mcu <= 0xFFFFFFFF):
+                raise ValueError("bad frame")
+            if kind == "R" and (not 0 <= fields[0] < len(JOBS) or not 0 <= fields[1] < len(RESULTS)):
+                raise ValueError("bad job status")
+            if (kind in ("C", "J") and fields[2] not in JOINTS) or (kind == "S" and fields[0] not in JOINTS):
+                raise ValueError("unknown joint ID")
+        except (ValueError, UnicodeDecodeError):
+            self.stats["malformed_packets"] += 1
+            return
+        if self.last is None:
+            self.stats["initial_seq"] = seq
+        else:
+            previous_seq, previous_time = self.last
+            gap = (seq - previous_seq) & 0xFFFFFFFF
+            if seq < previous_seq and mcu < previous_time and gap >= 0x80000000:
+                self.boot += 1
+                self.stats["resets"] += 1
+                self.goals.clear()
+                self.job_start_ms = None
+            elif not 0 < gap < 0x80000000:
+                self.stats["duplicate_or_out_of_order"] += 1
+                return
+            else:
+                self.stats["missing_packets"] += gap - 1
+        self.last = seq, mcu
+        self.stats["packets"] += 1
+        self.job_bytes += len(raw)
+        extras = ()
+        if kind == "R":
+            job, result = JOBS[fields[0]], RESULTS[fields[1]]
+            if result == "start":
+                self.job_start_ms = mcu
+                self.job_bytes = len(raw)
+                self.ir_index = 0
+                self.goals.clear()
+            elif self.job_start_ms is not None:
+                duration = (mcu - self.job_start_ms) & 0xFFFFFFFF
+                self.jobs.append(dict(job=job, result=result, duration_ms=duration, telemetry_bytes=self.job_bytes,
+                                      minimum_uart_wire_ms=round(self.job_bytes * 10_000 / BAUD, 2)))
+                self.job_start_ms = None
+            if self.display:
+                print(f"[MCU {mcu} ms] {job} {result}", flush=True)
+        elif kind == "I":
+            self.ir_index += 1
+            extras = (self.ir_index, self.metadata.get("sensor"), self.metadata.get("offset_mm"), self.metadata.get("height_mm"),
+                      self.metadata.get("surface"))
+        elif kind == "C":
+            self.goals[fields[2], fields[3]] = mcu
+        elif kind == "S":
+            joint, goal, present, speed, valid = fields
+            fields[2] = present if valid else ""
+            extras = (JOINTS[joint], self.goals.get((joint, goal)))
+        elif kind == "J" and not fields[-1]:
+            fields[-2] = ""
+        self.csv[kind].writerow((mcu, seq, self.boot, stamp, *fields, *extras))
+
+    def close(self):
+        self.raw.close()
+        for stream in self.streams:
+            stream.close()
+        self.metadata.update(ended_utc=datetime.now(timezone.utc).isoformat(), serial=self.stats, jobs=self.jobs,
+                             incomplete_job=self.job_start_ms is not None)
+        write_metadata(self.directory / "metadata.yaml", self.metadata)
+
+
+def encode_command(text, profile):
+    if text == "home":
+        text = "o"
+    if text in ("?", "q", "o", "i", "p") or (profile != "lab-cal" and text in ("g", "s", "x", "w", "t", "r")):
+        return text.encode("ascii")
+    if profile == "lab-cal" and re.fullmatch(r"(?:ir|servo|gait|track|sync)(?: [-+]?\d{1,5}){1,4}", text):
+        return f"!{text}\n".encode("ascii")
+    raise ValueError("Use home, i, q, p, ?, mark TEXT or a command from the lab cheat sheet")
+
+
+def live_capture(capture, port_name, profile):
+    import serial
+
+    stop = threading.Event()
+    errors = []
+    with serial.serial_for_url(port_name, baudrate=BAUD, timeout=0.1, write_timeout=0.5) as port:
+        def receive():
+            pending = bytearray()
+            try:
+                while not stop.is_set():
+                    chunk = port.read(port.in_waiting or 1)
+                    if chunk:
+                        pending.extend(chunk)
+                        while (end := pending.find(b"\n")) >= 0:
+                            capture.handle(bytes(pending[:end + 1]), time.monotonic_ns())
+                            del pending[:end + 1]
+                        if len(pending) > 8192:
+                            capture.handle(bytes(pending), time.monotonic_ns())
+                            pending.clear()
+            except Exception as error:
+                errors.append(error)
+                print(f"Serial capture stopped: {error}", flush=True)
+            finally:
+                if pending:
+                    capture.handle(bytes(pending), time.monotonic_ns())
+
+        reader = threading.Thread(target=receive, name="cm530-serial")
+        reader.start()
+        try:
+            while not errors:
+                text = input("lab> ").strip()
+                if text == "quit":
+                    break
+                if text.startswith("mark "):
+                    capture.host.writerow((time.monotonic_ns(), "mark", text[5:]))
+                elif text:
+                    try:
+                        command = encode_command(text, profile)
+                    except ValueError as error:
+                        print(error)
+                        continue
+                    capture.host.writerow((time.monotonic_ns(), "send", text))
+                    port.write(command)
+        except (KeyboardInterrupt, EOFError):
+            pass
+        finally:
+            try:
+                capture.host.writerow((time.monotonic_ns(), "send", "q (collector exit)"))
+                port.write(b"q")
+                # A full lab motion buffer takes several seconds to drain at 57600 8N1.
+                time.sleep(7 if profile == "lab-cal" else 0.3)
+            except (OSError, serial.SerialException):
+                pass
+            stop.set()
+            reader.join()
+        if errors:
+            raise errors[0]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--port")
+    source.add_argument("--replay", type=Path)
+    parser.add_argument("--root", type=Path, default=Path("real_data"))
+    parser.add_argument("--session", required=True)
+    parser.add_argument("--run", required=True)
+    parser.add_argument("--profile", choices=("lab-cal", "v16", "e2-cma"), default="lab-cal")
+    parser.add_argument("--firmware-commit", required=True)
+    parser.add_argument("--robot-id", default="cm530")
+    parser.add_argument("--battery-v", type=float)
+    parser.add_argument("--surface")
+    parser.add_argument("--sensor", choices=("left", "right"))
+    parser.add_argument("--offset-mm", type=float)
+    parser.add_argument("--height-mm", type=float)
+    parser.add_argument("--video", default="overhead.mp4")
+    parser.add_argument("--notes", default="")
+    args = parser.parse_args()
+    if not NAME.fullmatch(args.session) or not NAME.fullmatch(args.run):
+        parser.error("session and run IDs must be simple names")
+    if args.replay and not args.replay.is_file():
+        parser.error("replay file does not exist")
+    path = args.root / args.session / "runs" / args.run
+    try:
+        path.mkdir(parents=True, exist_ok=False)
+    except FileExistsError:
+        parser.error(f"run already exists: {path}")
+    metadata = dict(session_id=args.session, run_id=args.run, firmware_profile=args.profile,
+                    firmware_commit=args.firmware_commit, robot_id=args.robot_id, battery_v=args.battery_v,
+                    surface=args.surface, sensor=args.sensor, offset_mm=args.offset_mm, height_mm=args.height_mm, video=args.video,
+                    host_monotonic_clock="time.monotonic_ns reception; not MCU sample time", baud=BAUD,
+                    started_utc=datetime.now(timezone.utc).isoformat(), notes=args.notes,
+                    source=str(args.replay) if args.replay else args.port)
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+        if commit.returncode == 0:
+            metadata["collector_commit"] = commit.stdout.strip()
+    except FileNotFoundError:
+        pass
+    capture = Capture(path, metadata, display=bool(args.port))
+    try:
+        if args.replay:
+            with args.replay.open("rb") as stream:
+                for raw in stream:
+                    capture.handle(raw, time.monotonic_ns())
+        else:
+            live_capture(capture, args.port, args.profile)
+    finally:
+        capture.close()
+    print(f"{path} | {capture.stats}")
+
+
+if __name__ == "__main__":
+    main()

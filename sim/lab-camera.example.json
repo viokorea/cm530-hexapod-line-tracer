@@ -1,0 +1,15 @@
+{
+  "image_size_px": [640, 480],
+  "camera_matrix": [[700, 0, 320], [0, 700, 240], [0, 0, 1]],
+  "distortion": [0, 0, 0, 0, 0],
+  "ground_xy_m": [[-0.30, -0.20], [0.30, -0.20], [0.30, 0.20], [-0.30, 0.20]],
+  "ground_pixels": [[110, 380], [530, 380], [530, 100], [110, 100]],
+  "tag_id": 0,
+  "tag_black_border_m": 0.050,
+  "body_origin_in_tag_m": [0, 0, 0],
+  "body_yaw_in_tag_deg": 0,
+  "led_windows": [
+    {"event_id": 1, "time_s": [0.2, 1.7], "roi_px": [10, 10, 14, 14]},
+    {"event_id": 2, "time_s": [2.7, 4.1], "roi_px": [10, 10, 14, 14]}
+  ]
+}

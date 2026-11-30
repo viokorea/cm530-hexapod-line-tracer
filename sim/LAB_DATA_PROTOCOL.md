@@ -1,13 +1,60 @@
 # Lab Data Acquisition Protocol
 
-Purpose: obtain synchronized real data for system identification, IR calibration and asymmetric gait learning without adding onboard sensors. This is a proposed procedure; verify firmware features and safe limits before use. See [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md).
+Purpose: obtain synchronized real data for system identification, IR calibration and asymmetric gait learning without adding onboard sensors. The P0 tooling builds and passes synthetic tests. Robot, camera, and stop behavior still need a supported bench check. See [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md).
+
+## Start here
+
+The shared `File Transfer/project1/lab-p0` package contains `CM530-lab-cal-upload.bin`, the backup v16 and E2 upload files, collector, pose tool, print PDF, and forms. Keep `FIRMWARE.txt` with the package. Flash `CM530-lab-cal-upload.bin` using the documented Mac `picocom` and `#` → `L` → `Ctrl+A` then `Ctrl+S` → `GO` procedure. Exit picocom with `Ctrl+A` then `Ctrl+X` before opening the collector. The lab banner is `CM530 lab-cal protocol 1`. [CM-530 upload procedure](../README.md#macos-전송과-주행)
+
+```sh
+python3 -m venv lab-venv
+. lab-venv/bin/activate
+python -m pip install -r sim/lab-requirements.txt
+python sim/lab_collect.py --port /dev/cu.usbserial-AL00RFXJ \
+  --session lab-01 --run supported-check --firmware-commit <commit-from-FIRMWARE.txt>
+```
+
+Replace `<commit-from-FIRMWARE.txt>` with the hash, without angle brackets. On Windows use the local COM number and virtual-environment Python. Start a fresh collector run ID for each IR point, servo condition or video run. Keep the original `.mp4`; copy it into the same run folder after recording.
+
+| At the `lab>` prompt | Expected action |
+|---|---|
+| `?`, `i`, `p` | Show commands, read IR in port order I/IV, or print saved home and joint directions |
+| `home` | Move to saved neutral pose. Support the robot and wait for `home done` |
+| `sync 1`, `sync 2` | Three visible AUX flashes before and after the same video run. Use each ID once per collector run |
+| `ir 100 20` | 100 raw pairs, nominal 20ms interval. Start a new run with `--sensor`, `--offset-mm`, `--height-mm`, `--surface` each time |
+| `servo 16 15 300` | One supported LF hip step and return, 15 ticks at speed setting 300. Repeat with negative delta when safe |
+| `gait 30 30 1 0` | One bounded forward cycle. `0` reads two relevant joints per phase. Use `1` for all 12 per phase after the first safe run |
+| `gait 35 25 3 0` | Three-cycle arc. Limits are signed goals ±45 and 1–5 cycles. Start with one cycle per direction |
+| `track 15` | v16 line-following in the lab image with buffered phase and IR telemetry, capped at 15 seconds |
+| `q` then Enter | Abort current command. First verify abort on a supported one-cycle test. Keep the physical power switch accessible |
+| `mark finish`, `quit` | Store a host event or close files. `quit` sends `q` and allows the telemetry buffer to drain |
+
+First run `sync 1` while filming, then `ir 20 20`. Check both CSVs and visible AUX before any motion. Perform `home` and one joint test on a stable support. If the robot moves unexpectedly, use `q` or the power switch. A bus fault can prevent the controller from holding a joint. Open-loop and line-track structured data are buffered until the job ends. Servo and raw IR samples stream. `metadata.yaml` records counts, job duration and serial wire-time estimates under 57600 8N1. Check actual sample timestamps and missing packets before leaving.
+
+Record actual v16 and E2 runs by flashing their existing files and setting `--profile v16` or `--profile e2-cma`. The collector supports `s`, `g`, `q`, `x` in these profiles and saves raw serial plus `legacy_ir.csv` with host reception timestamps. The synchronized `track` command is available in `lab-cal`. Competition-profile videos can use independent visible start and finish marks.
+
+## Video setup and extraction
+
+Print `AprilTag-ID0-50mm.pdf` at actual size or use `tag36h11-id0-50mm.svg`. Measure the **black** outer square after printing. Start recording before `sync 1`. Keep the camera fixed until after `sync 2`. Mark four spread-out ground points with known XY positions in meters, with +X along the start direction, +Y left and +Z up. Briefly record a ruler and the 4 points. Measure the tag-to-body offset and orientation using [the measurement form](LAB_MEASUREMENTS.md).
+
+Acquire 8 or more varied checkerboard views at the same resolution, zoom, and focus. The checkerboard dimensions are inner corners and measured square size. Copy [the camera example](lab-camera.example.json) to a session file and replace example values with measured intrinsics, ground points and pixels, tag transform, and two stationary flash windows with tight AUX LED pixel boxes. Use the same image geometry for every input.
+
+```sh
+python sim/lab_video.py intrinsics calibration-views/*.jpg \
+  --columns 9 --rows 6 --square-m 0.025 --output camera-intrinsics.json
+python sim/lab_video.py pose real_data/lab-01/runs/gait01/overhead.mp4 \
+  --calibration camera.json --sync real_data/lab-01/runs/gait01/sync_events.csv \
+  --output real_data/lab-01/runs/gait01/pose.csv
+```
+
+Inspect `pose.json` for detection count, calibration error, and LED timing error. Video alignment uses six observed rising edges. Failed detections leave pose fields blank. Keep test footage even if calibration must be completed later. The camera remains external to the competition controller.
 
 ## Before visiting
-- Preserve v16 release and E2 binaries. Build a separate calibration profile, not a replacement of competition firmware.
+- Preserve v16 release and E2 binaries. Build the separate calibration profile with `python build_firmware.py --profile lab-cal --output dist/lab/lab-cal`.
 - Reuse existing commands (see root README); add selectable raw IR, single-joint step response, bounded open-loop gait, phase profiling, LED sync and abort. Check stop during waits, not just between commands; handle communication/range faults. Use a stable supported pose for joint tests.
 - Host collector: run ID, firmware commit, monotonic MCU timestamps, raw serial log, CSV, metadata and missing packet counter. Separate high-detail identification and low-overhead run modes. Check 57600 baud budget, buffering and actual sampling cadence. Never assume all 12 reads happen simultaneously.
 - Print genuine tag36h11 ID 0 from https://github.com/AprilRobotics/apriltag-imgs (roughly 5 cm if it fits); retain white margin, measure actual detection border. Bring ruler, scale if available, fixed camera mount, laptop, cable and tape.
-- Build and smoke-test without hardware. E2 build: `python build_firmware.py --profile e2-cma --output dist/lab/e2-cma`. Verify upload ByteSum and preserve original v16 binary; no claim of calibration firmware availability until implemented.
+- Run `python -m unittest discover -s sim -p test_lab.py` after installing the lab tools. E2 build: `python build_firmware.py --profile e2-cma --output dist/lab/e2-cma`.
 
 ## Field sequence (~2–2.5 hours, adjustable)
 

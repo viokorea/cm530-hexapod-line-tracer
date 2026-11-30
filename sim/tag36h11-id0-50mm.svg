@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="75mm" height="75mm" viewBox="-1 -1 12 12" shape-rendering="crispEdges">
+  <title>AprilTag tag36h11 ID 0, 50 mm black outer border</title>
+  <desc>Pattern from AprilRobotics/apriltag-imgs at f3fd9a7add5bfd82a886fc65240fdb8e3c9ac5a1, tag36h11/tag36_11_00000.png.</desc>
+  <rect x="-1" y="-1" width="12" height="12" fill="white"/>
+  <path d="M1 1h8v1H1z M1 2h1v1H1z M4 2h1v1H4z M6 2h1v1H6z M8 2h1v1H8z M1 3h2v1H1z M6 3h1v1H6z M8 3h1v1H8z M1 4h2v1H1z M5 4h2v1H5z M8 4h1v1H8z M1 5h1v1H1z M3 5h1v1H3z M5 5h4v1H5z M1 6h2v1H1z M4 6h1v1H4z M7 6h2v1H7z M1 7h4v1H1z M6 7h3v1H6z M1 8h8v1H1z"/>
+</svg>

@@ -214,6 +214,14 @@ static int track_last_right_travel;
 static int track_previous_edge_side;
 static int track_motion_hint;
 static int track_watch_motion;
+#ifdef CM530_LAB_CAL
+static void lab_init(void);
+static int lab_key(byte key);
+static int lab_interrupt(void);
+static void lab_track_event(byte stage, byte edge, int left, int right);
+static void lab_track_sample(word left, word right);
+static int lab_home_busy;
+#endif
 static word track_motion_I[TRACK_SAMPLES];
 static word track_motion_IV[TRACK_SAMPLES];
 static byte track_motion_slot;
@@ -323,7 +331,9 @@ static void import_home_key(byte key)
 
 static void print_menu(void)
 {
-#ifdef CM530_E2_CMA
+#if defined(CM530_LAB_CAL)
+    TX("\r\nCM530 lab-cal protocol 1\r\n");
+#elif defined(CM530_E2_CMA)
     TX("\r\nCM530 tripod track demo E2 CMA-ES\r\n");
 #else
     TX("\r\nCM530 tripod track demo v16\r\n");
@@ -409,7 +419,16 @@ static void delay_with_ir(u32 milliseconds, const char *phase, int in_motion)
 {
     while (milliseconds > 0U) {
         u32 slice = milliseconds;
+#ifdef CM530_LAB_CAL
+        if (track_active && lab_interrupt()) {
+            track_stop = 1;
+            return;
+        }
+#endif
         if (in_motion && (ir_logging || track_active) &&
+#ifdef CM530_LAB_CAL
+            !track_active &&
+#endif
             USART_GetFlagStatus(USART3, USART_FLAG_RXNE) != RESET) {
             byte key = (byte)USART_ReceiveData(USART3);
             if (track_active && key == 'q')
@@ -445,18 +464,28 @@ int main(void)
     ADC_Configuration();
     dxl_initialize(0, 1);
     mDelay(200);
+#ifdef CM530_LAB_CAL
+    lab_init();
+#endif
 
     print_menu();
     TX("Default home and joint directions are loaded. Press o when ready.\r\n");
     while (1) {
         byte key;
         if (USART_GetFlagStatus(USART3, USART_FLAG_RXNE) == RESET) {
+#ifdef CM530_LAB_CAL
+            (void)lab_interrupt();
+#endif
             if (ir_logging)
                 delay_with_ir(1U, "idle", 0);
             continue;
         }
 
         key = (byte)USART_ReceiveData(USART3);
+#ifdef CM530_LAB_CAL
+        if (lab_key(key))
+            continue;
+#endif
         if (importing_home) {
             import_home_key(key);
             continue;
@@ -911,6 +940,9 @@ static int initialize_stance(const word positions[])
     for (index = 0U; index < LEG_COUNT; ++index) {
         Leg *leg = &legs[index];
         int lift = leg->knee.direction * KNEE_LIFT;
+#ifdef CM530_LAB_CAL
+        if (lab_interrupt()) return 0;
+#endif
 
         if (leg->hip.direction == 0 || leg->knee.direction == 0) {
             TX("Missing direction calibration for ");
@@ -930,6 +962,9 @@ static int initialize_stance(const word positions[])
     }
 
     for (index = 0U; index < LEG_COUNT; ++index) {
+#ifdef CM530_LAB_CAL
+        if (lab_interrupt()) return 0;
+#endif
         if (!set_joint_speed(&legs[index].hip, TURN_SPEED) ||
             !set_joint_speed(&legs[index].knee, TURN_SPEED)) {
             TX("Home speed write failed for ");
@@ -940,6 +975,10 @@ static int initialize_stance(const word positions[])
     }
 
     TX("Moving to home.\r\n");
+#ifdef CM530_LAB_CAL
+    if (lab_interrupt())
+        return 0;
+#endif
     send_foot_targets(-1, 0);
     for (index = 0U; index < LEG_COUNT; ++index) {
         if (!verify_home_goal(&legs[index].hip) || !verify_home_goal(&legs[index].knee)) {
@@ -952,6 +991,9 @@ static int initialize_stance(const word positions[])
     for (index = 0U; index < LEG_COUNT; ++index) {
         word hip_torque;
         word knee_torque;
+#ifdef CM530_LAB_CAL
+        if (lab_interrupt()) return 0;
+#endif
         dxl_write_byte(legs[index].hip.id, P_TORQUE_ENABLE, 1U);
         dxl_write_byte(legs[index].knee.id, P_TORQUE_ENABLE, 1U);
         if (!dxl_read_register(legs[index].hip.id, P_TORQUE_ENABLE, 1U, &hip_torque) ||
@@ -966,6 +1008,10 @@ static int initialize_stance(const word positions[])
 
     /* At speed 35, an AX-12A needs roughly 13 ms per position unit unloaded. */
     mDelay(300U + 16U * (u32)max_travel);
+#ifdef CM530_LAB_CAL
+    if (lab_interrupt())
+        return 0;
+#endif
     for (index = 0U; index < LEG_COUNT; ++index) {
         if (!verify_home_position(&legs[index].hip) || !verify_home_position(&legs[index].knee))
             return 0;
@@ -1180,6 +1226,9 @@ static int track_pick_stride(int *left_travel, int *right_travel)
             break;
     }
 
+#ifdef CM530_LAB_CAL
+    lab_track_sample(filtered_IV, filtered_I);
+#endif
     TX("TRACK ADC I/IV=");
     TXD(filtered_I);
     TX("/");
@@ -1315,6 +1364,12 @@ static void step_once(int left_travel, int right_travel)
     for (index = 0U; index < LEG_COUNT; ++index) {
         word hip_torque;
         word knee_torque;
+#ifdef CM530_LAB_CAL
+        if (lab_interrupt()) {
+            track_stop = 1;
+            return;
+        }
+#endif
         if (!dxl_read_register(legs[index].hip.id, P_TORQUE_ENABLE, 1U, &hip_torque) ||
             !dxl_read_register(legs[index].knee.id, P_TORQUE_ENABLE, 1U, &knee_torque) ||
             hip_torque != 1U || knee_torque != 1U) {
@@ -1347,11 +1402,23 @@ static void step_once(int left_travel, int right_travel)
 
         if (track_active && !track_pick_stride(&left_travel, &right_travel))
             break;
+#ifdef CM530_LAB_CAL
+        if (lab_interrupt()) {
+            track_stop = 1;
+            break;
+        }
+#endif
         track_motion_hint = 0;
+#ifdef CM530_LAB_CAL
+        lab_track_event(0U, 1U, left_travel, right_travel);
+#endif
         send_foot_targets(tripod, lift_amount);
         delay_with_ir(lift_wait, phases[tripod][0], 1);
         if (walking && (!track_active || !track_stop))
             lift_ok = check_fast_knees(tripod, tripod, lift_amount, phases[tripod][0]);
+#ifdef CM530_LAB_CAL
+        lab_track_event(0U, 0U, left_travel, right_travel);
+#endif
 
         if (lift_ok && (!track_active || !track_stop)) {
             u32 max_travel = 0U;
@@ -1368,6 +1435,9 @@ static void step_once(int left_travel, int right_travel)
             }
             if (walking)
                 sweep_wait = WALK_SWEEP_SETTLE_MS + (WALK_SWEEP_US_PER_TICK * max_travel + 999U) / 1000U;
+#ifdef CM530_LAB_CAL
+            lab_track_event(1U, 1U, left_travel, right_travel);
+#endif
             send_foot_targets(tripod, lift_amount);
             if (track_active && left_travel > 0 && right_travel > 0) {
                 track_motion_slot = 0U;
@@ -1388,10 +1458,17 @@ static void step_once(int left_travel, int right_travel)
                 feedback_ok = dxl_read_register(legs[monitor].hip.id, P_PRESENT_POSITION_L, 2U, &hip_position) &&
                               dxl_read_register(legs[monitor].knee.id, P_PRESENT_POSITION_L, 2U, &knee_position);
         }
+#ifdef CM530_LAB_CAL
+        if (lift_ok) lab_track_event(1U, 0U, left_travel, right_travel);
+        lab_track_event(2U, 1U, left_travel, right_travel);
+#endif
         send_foot_targets(-1, 0);
         delay_with_ir(land_wait, phases[tripod][2], 1);
         if (walking && feedback_ok && (!track_active || !track_stop))
             feedback_ok = check_fast_knees(tripod, -1, lift_amount, phases[tripod][2]);
+#ifdef CM530_LAB_CAL
+        lab_track_event(2U, 0U, left_travel, right_travel);
+#endif
         if (track_active && track_stop)
             break;
 
@@ -1463,6 +1540,10 @@ static void run_track(void)
     track_active = 0;
     TX("Line demo stopped.\r\n");
 }
+
+#ifdef CM530_LAB_CAL
+#include "lab_calibration.inc"
+#endif
 
 /* ---------------- PC serial print ---------------- */
 void TxDByte_PC(byte b)
@@ -1683,6 +1764,9 @@ void GPIO_Configuration(void)
 {
 GpioInit(GPIOB, PIN_PC_TXD, GPIO_Mode_AF_PP); /* USART3 TX */
 GpioInit(GPIOB, PIN_PC_RXD, GPIO_Mode_IN_FLOATING); /* USART3 RX */
+#ifdef CM530_LAB_CAL
+GpioInit(GPIOB, LAB_SYNC_PIN, GPIO_Mode_Out_PP); /* AUX video sync */
+#endif
 GpioInit(GPIOA, PIN_SIG_MOT1P | PIN_SIG_MOT1M, GPIO_Mode_Out_PP);
 GpioInit(GPIOC, SEL_MASK | PIN_LED_POWER | PIN_SIG_MOT4P | PIN_SIG_MOT4M, GPIO_Mode_Out_PP);
 GpioInit(GPIOC, PIN_ADC0 | PIN_VDD_VOLT, GPIO_Mode_AIN);
@@ -1737,6 +1821,12 @@ if (gwTimingDelay != 0x00) gwTimingDelay--;
 }
 void mDelay(u32 nTime)
 {
+#ifdef CM530_LAB_CAL
+if (lab_home_busy && nTime > 2U) {
+    while (nTime-- && !lab_interrupt()) uDelay(1000U);
+    return;
+}
+#endif
 uDelay(nTime * 1000);
 }
 void uDelay(u32 nTime)
