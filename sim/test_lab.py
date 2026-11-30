@@ -106,7 +106,9 @@ class VideoTests(unittest.TestCase):
                     for edge in group:
                         csv_writer.writerow((index, 2100 + round(edge / fps * 1001), 1, 0))
             output = root / "pose.csv"
-            report = analyze(video, config, output, sync)
+            phases = root / "phase_events.csv"
+            phases.write_text("boot_index,halfstep,time_ms,phase,event\n0,7,2800,0,1\n0,7,3300,2,0\n")
+            report = analyze(video, config, output, sync, phase_csv=phases)
             self.assertGreater(report["valid_poses"], 200)
             self.assertLess(report["clock"]["max_edge_error_ms"], 2)
             with output.open(newline="") as stream:
@@ -114,6 +116,11 @@ class VideoTests(unittest.TestCase):
             np.testing.assert_allclose([float(pose[k]) for k in ("x_m", "y_m", "z_m")], center, atol=0.018)
             self.assertAlmostEqual(float(pose["yaw_rad"]), yaw, delta=0.06)
             self.assertAlmostEqual(float(pose["mcu_time_ms"]), 2100, delta=2)
+            with (root / "pose-halfsteps.csv").open(newline="") as stream:
+                halfstep = next(csv.DictReader(stream))
+            self.assertEqual(halfstep["valid"], "1")
+            self.assertEqual(halfstep["duration_ms"], "500")
+            self.assertAlmostEqual(float(halfstep["body_dx_m"]), 0, delta=.002)
 
 
 if __name__ == "__main__":

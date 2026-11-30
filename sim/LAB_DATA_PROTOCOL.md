@@ -11,10 +11,10 @@ python3 -m venv lab-venv
 . lab-venv/bin/activate
 python -m pip install -r sim/lab-requirements.txt
 python sim/lab_collect.py --port /dev/cu.usbserial-AL00RFXJ \
-  --session lab-01 --run supported-check --firmware-commit <commit-from-FIRMWARE.txt>
+  --session lab-01 --run supported-check --firmware-commit "$(awk '/^Commit / {print $2; exit}' FIRMWARE.txt)"
 ```
 
-Replace `<commit-from-FIRMWARE.txt>` with the hash, without angle brackets. On Windows use the local COM number and virtual-environment Python. Start a fresh collector run ID for each IR point, servo condition or video run. Keep the original `.mp4`; copy it into the same run folder after recording.
+On Windows use the local COM number, virtual-environment Python and literal hash from `FIRMWARE.txt`. Start a fresh collector run ID for each IR point, servo condition or video run. Keep the original `.mp4` and copy it into the same run folder after recording.
 
 | At the `lab>` prompt | Expected action |
 |---|---|
@@ -29,7 +29,7 @@ Replace `<commit-from-FIRMWARE.txt>` with the hash, without angle brackets. On W
 | `q` then Enter | Abort current command. First verify abort on a supported one-cycle test. Keep the physical power switch accessible |
 | `mark finish`, `quit` | Store a host event or close files. `quit` sends `q` and allows the telemetry buffer to drain |
 
-First run `sync 1` while filming, then `ir 20 20`. Check both CSVs and visible AUX before any motion. Perform `home` and one joint test on a stable support. If the robot moves unexpectedly, use `q` or the power switch. A bus fault can prevent the controller from holding a joint. Open-loop and line-track structured data are buffered until the job ends. Servo and raw IR samples stream. `metadata.yaml` records counts, job duration and serial wire-time estimates under 57600 8N1. Check actual sample timestamps and missing packets before leaving.
+First run `sync 1` while filming, then `ir 20 20`. Check both CSVs and visible AUX before any motion. Perform `home` and one joint test on a stable support. If the robot moves unexpectedly, use `q` or the power switch. A bus fault can prevent the controller from holding a joint. Return to the supported `home` check after an abort or fault. Open-loop and line-track structured data are buffered until the job ends. Servo and raw IR samples stream. `metadata.yaml` records counts, job duration and serial wire-time estimates under 57600 8N1. Check actual sample timestamps and missing packets before leaving.
 
 Record actual v16 and E2 runs by flashing their existing files and setting `--profile v16` or `--profile e2-cma`. The collector supports `s`, `g`, `q`, `x` in these profiles and saves raw serial plus `legacy_ir.csv` with host reception timestamps. The synchronized `track` command is available in `lab-cal`. Competition-profile videos can use independent visible start and finish marks.
 
@@ -44,17 +44,18 @@ python sim/lab_video.py intrinsics calibration-views/*.jpg \
   --columns 9 --rows 6 --square-m 0.025 --output camera-intrinsics.json
 python sim/lab_video.py pose real_data/lab-01/runs/gait01/overhead.mp4 \
   --calibration camera.json --sync real_data/lab-01/runs/gait01/sync_events.csv \
+  --phases real_data/lab-01/runs/gait01/phase_events.csv \
   --output real_data/lab-01/runs/gait01/pose.csv
 ```
 
-Inspect `pose.json` for detection count, calibration error, and LED timing error. Video alignment uses six observed rising edges. Failed detections leave pose fields blank. Keep test footage even if calibration must be completed later. The camera remains external to the competition controller.
+Inspect `pose.json` for detection count, calibration error, and LED timing error. Video alignment uses six observed rising edges. `pose-halfsteps.csv` reports body-frame motion between lift start and land end. Failed detections and long gaps leave derived motion fields blank. Keep test footage even if calibration must be completed later. The camera remains external to the competition controller.
 
 ## Before visiting
 - Preserve v16 release and E2 binaries. Build the separate calibration profile with `python build_firmware.py --profile lab-cal --output dist/lab/lab-cal`.
 - Reuse existing commands (see root README); add selectable raw IR, single-joint step response, bounded open-loop gait, phase profiling, LED sync and abort. Check stop during waits, not just between commands; handle communication/range faults. Use a stable supported pose for joint tests.
 - Host collector: run ID, firmware commit, monotonic MCU timestamps, raw serial log, CSV, metadata and missing packet counter. Separate high-detail identification and low-overhead run modes. Check 57600 baud budget, buffering and actual sampling cadence. Never assume all 12 reads happen simultaneously.
 - Print genuine tag36h11 ID 0 from https://github.com/AprilRobotics/apriltag-imgs (roughly 5 cm if it fits); retain white margin, measure actual detection border. Bring ruler, scale if available, fixed camera mount, laptop, cable and tape.
-- Run `python -m unittest discover -s sim -p test_lab.py` after installing the lab tools. E2 build: `python build_firmware.py --profile e2-cma --output dist/lab/e2-cma`.
+- Run `python -m unittest discover -s sim -p test_lab.py` after installing the lab tools. With a host C compiler, `cc -std=c99 sim/test_lab_firmware.c -o /tmp/test_lab_firmware && /tmp/test_lab_firmware` runs the actual lab routines against simulated I/O. E2 build: `python build_firmware.py --profile e2-cma --output dist/lab/e2-cma`.
 
 ## Field sequence (~2–2.5 hours, adjustable)
 

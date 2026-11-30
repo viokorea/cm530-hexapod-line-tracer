@@ -210,10 +210,11 @@ def live_capture(capture, port_name, profile):
                 port.write(b"q")
                 # A full lab motion buffer takes several seconds to drain at 57600 8N1.
                 time.sleep(7 if profile == "lab-cal" else 0.3)
-            except (OSError, serial.SerialException):
+            except (OSError, serial.SerialException, KeyboardInterrupt):
                 pass
-            stop.set()
-            reader.join()
+            finally:
+                stop.set()
+                reader.join()
         if errors:
             raise errors[0]
 

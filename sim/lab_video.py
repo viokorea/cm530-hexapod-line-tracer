@@ -110,7 +110,49 @@ def fit_clock(windows, led_data, sync_csv, fps):
                 matched_edges=len(source), boot_index=int(next(iter(boots))))
 
 
-def analyze(video, config, output, sync_csv=None, allow_cfr=False):
+def phase_deltas(rows, clock, phase_csv, output):
+    # Use the nearest bounding good frames without spanning a detection outage.
+    samples = [(timestamp * clock["mcu_ms_per_video_s"] + clock["offset_ms"], *pose[1:])
+               for _, timestamp, pose in rows if pose is not None]
+    timestamps = np.array([value[0] for value in samples])
+
+    def interpolate(time):
+        index = int(np.searchsorted(timestamps, time))
+        if index < len(timestamps) and time == timestamps[index]:
+            return np.array(samples[index][1:])
+        if index == 0 or index == len(timestamps) or timestamps[index] - timestamps[index - 1] > 80:
+            return None
+        previous, current = (np.array(samples[i][1:]) for i in (index - 1, index))
+        change = current - previous
+        change[3] = (change[3] + np.pi) % (2 * np.pi) - np.pi
+        fraction = (time - timestamps[index - 1]) / (timestamps[index] - timestamps[index - 1])
+        return previous + fraction * change
+
+    with phase_csv.open(newline="", encoding="utf-8") as source, output.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("halfstep", "start_ms", "end_ms", "duration_ms", "body_dx_m", "body_dy_m", "dyaw_rad", "valid"))
+        start = None
+        for row in csv.DictReader(source):
+            if int(row["boot_index"]) != clock["boot_index"]:
+                continue
+            phase, event, time = (int(row[key]) for key in ("phase", "event", "time_ms"))
+            if phase == 0 and event == 1:
+                start = row["halfstep"], time
+            if phase != 2 or event != 0 or start is None or start[0] != row["halfstep"]:
+                continue
+            halfstep, since = start
+            start = None
+            initial, final = interpolate(since), interpolate(time)
+            details = ("", "", "", 0)
+            if initial is not None and final is not None:
+                x, y, _, yaw = final - initial
+                heading = initial[3]
+                details = (x * np.cos(heading) + y * np.sin(heading), y * np.cos(heading) - x * np.sin(heading),
+                           (yaw + np.pi) % (2 * np.pi) - np.pi, 1)
+            writer.writerow((halfstep, since, time, time - since, *details))
+
+
+def analyze(video, config, output, sync_csv=None, allow_cfr=False, phase_csv=None):
     matrix, distortion = camera_values(config)
     ground = ground_pose(config, matrix, distortion)
     square = tag_points(config["tag_black_border_m"])
@@ -155,6 +197,8 @@ def analyze(video, config, output, sync_csv=None, allow_cfr=False):
     if not rows:
         raise ValueError("video contains no decodable frames")
     clock = fit_clock(windows, led_data, sync_csv, fps) if sync_csv else None
+    if phase_csv and clock is None:
+        raise ValueError("phase deltas require --sync")
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream)
@@ -170,6 +214,8 @@ def analyze(video, config, output, sync_csv=None, allow_cfr=False):
                "frames": len(rows), "valid_poses": sum(pose is not None for _, _, pose in rows),
                "ground_reprojection_px": ground[2], "clock": clock}
     output.with_suffix(".json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    if phase_csv:
+        phase_deltas(rows, clock, phase_csv, output.with_name(f"{output.stem}-halfsteps.csv"))
     return summary
 
 
@@ -204,6 +250,7 @@ def main():
     pose.add_argument("video", type=Path)
     pose.add_argument("--calibration", type=Path, required=True)
     pose.add_argument("--sync", type=Path)
+    pose.add_argument("--phases", type=Path)
     pose.add_argument("--output", type=Path, required=True)
     pose.add_argument("--constant-fps", action="store_true")
     camera = subparsers.add_parser("intrinsics")
@@ -215,7 +262,7 @@ def main():
     args = parser.parse_args()
     if args.mode == "pose":
         config = json.loads(args.calibration.read_text(encoding="utf-8-sig"))
-        print(json.dumps(analyze(args.video, config, args.output, args.sync, args.constant_fps), indent=2))
+        print(json.dumps(analyze(args.video, config, args.output, args.sync, args.constant_fps, args.phases), indent=2))
     else:
         result = calibrate(args.images, args.columns, args.rows, args.square_m)
         args.output.parent.mkdir(parents=True, exist_ok=True)
