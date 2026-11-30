@@ -103,6 +103,7 @@ class PoseTests(unittest.TestCase):
             self.assertAlmostEqual(angle(entries[16], 550), 0.1 - 50 * RAD_PER_TICK)
             self.assertAlmostEqual(state.data.qpos[state.addresses[16]], 0.1 - 50 * RAD_PER_TICK)
             self.assertIn("stale", state.table(STALE_NS + 41))
+            state.table(STALE_NS + 41).encode("cp949")
 
 
 class VideoTests(unittest.TestCase):

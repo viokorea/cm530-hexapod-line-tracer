@@ -100,13 +100,13 @@ class PoseState:
             outside = ticks is not None and cw is not None and ccw is not None and not cw <= ticks <= ccw
             soft = (entry.get("proposed_soft_min_ticks"), entry.get("proposed_soft_max_ticks"))
             outside |= bool(ticks is not None and entry.get("approved") and None not in soft and not soft[0] <= ticks <= soft[1])
-            limit = f"{cw}..{ccw}" if None not in (cw, ccw) else "—"
-            observed = "..".join(map(str, self.observed[id])) if id in self.observed else "—"
-            soft_label = "..".join(map(str, soft)) if None not in soft else "—"
-            deg = f"{math.degrees(radians):.1f}" if radians is not None else "—"
-            torque = row["torque_enabled"] if row and row["torque_enabled"] else "—"
-            age_label = f"{age:.0f}" if age is not None else "—"
-            lines.append(f"{id:3} {JOINTS[id]:10} {str(ticks if ticks is not None else '—'):>5} {deg:>6} "
+            limit = f"{cw}..{ccw}" if None not in (cw, ccw) else "-"
+            observed = "..".join(map(str, self.observed[id])) if id in self.observed else "-"
+            soft_label = "..".join(map(str, soft)) if None not in soft else "-"
+            deg = f"{math.degrees(radians):.1f}" if radians is not None else "-"
+            torque = row["torque_enabled"] if row and row["torque_enabled"] else "-"
+            age_label = f"{age:.0f}" if age is not None else "-"
+            lines.append(f"{id:3} {JOINTS[id]:10} {str(ticks if ticks is not None else '-'):>5} {deg:>6} "
                          f"{torque:^7} {limit:10} {observed:11} {soft_label:12} {age_label:>6}  {status}{' OUTSIDE' if outside else ''}")
         return "\n".join(lines)
 
