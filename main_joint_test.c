@@ -331,7 +331,11 @@ static void import_home_key(byte key)
 
 static void print_menu(void)
 {
-#if defined(CM530_LAB_CAL)
+#if defined(CM530_LAB_READONLY)
+    TX("\r\nCM530 lab-readonly protocol 1\r\n");
+    TX("!monitor snapshots ms | !ir N ms | !sync ID; q stops capture\r\n");
+    return;
+#elif defined(CM530_LAB_CAL)
     TX("\r\nCM530 lab-cal protocol 1\r\n");
 #elif defined(CM530_E2_CMA)
     TX("\r\nCM530 tripod track demo E2 CMA-ES\r\n");
@@ -469,7 +473,9 @@ int main(void)
 #endif
 
     print_menu();
+#ifndef CM530_LAB_READONLY
     TX("Default home and joint directions are loaded. Press o when ready.\r\n");
+#endif
     while (1) {
         byte key;
         if (USART_GetFlagStatus(USART3, USART_FLAG_RXNE) == RESET) {

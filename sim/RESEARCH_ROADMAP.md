@@ -47,3 +47,5 @@ Collect synchronized commands, goal/present ticks, IR and external video pose; s
 ## Live pose calibration prerequisite
 
 P0 also includes a read-only digital twin viewer and explicit supported manual-teach mode; see [POSE_VIEWER.md](POSE_VIEWER.md). Use measured joint reference offsets, directions and conservative approved bounds for E10–E14 and E17. Encoder-only visualization is body-relative; external video provides base pose when calibrated.
+
+The [lab handoff](../HANDOFF.md) closes the offline P0 checks. Collect physical dimensions, joint ranges, actuator response and sensor calibration before further gait tuning or model fitting.

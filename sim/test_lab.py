@@ -71,6 +71,10 @@ class CollectorTests(unittest.TestCase):
             encode_command("g", "lab-cal")
         with self.assertRaises(ValueError):
             encode_command("release 16 5300", "lab-cal")
+        self.assertEqual(encode_command("monitor 1 100", "lab-readonly"), b"!monitor 1 100\n")
+        for command in ("o", "home", "w", "g", "servo 16 15 300", "gait 30 30 1 0", "track 15", "release 16 5300"):
+            with self.assertRaises(ValueError):
+                encode_command(command, "lab-readonly")
 
 
 class PoseTests(unittest.TestCase):
@@ -102,6 +106,8 @@ class PoseTests(unittest.TestCase):
             state.project(40)
             self.assertAlmostEqual(angle(entries[16], 550), 0.1 - 50 * RAD_PER_TICK)
             self.assertAlmostEqual(state.data.qpos[state.addresses[16]], 0.1 - 50 * RAD_PER_TICK)
+            self.assertIn("500/5.7", state.table(40))
+            self.assertIn("unmapped", state.table(40))
             self.assertIn("stale", state.table(STALE_NS + 41))
             state.table(STALE_NS + 41).encode("cp949")
 

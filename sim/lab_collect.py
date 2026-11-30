@@ -172,9 +172,11 @@ class Capture:
 def encode_command(text, profile):
     if text == "home":
         text = "o"
-    if text in ("?", "q", "o", "i", "p") or (profile != "lab-cal" and text in ("g", "s", "x", "w", "t", "r")):
+    if text in ("?", "q", "i", "p") or (text == "o" and profile != "lab-readonly") or (
+            profile in ("v16", "e2-cma") and text in ("g", "s", "x", "w", "t", "r")):
         return text.encode("ascii")
-    if profile == "lab-cal" and re.fullmatch(r"(?:ir|servo|gait|track|sync|monitor)(?: [-+]?\d{1,5}){1,4}", text):
+    verbs = {"lab-cal": "ir|servo|gait|track|sync|monitor", "lab-readonly": "ir|sync|monitor"}.get(profile)
+    if verbs and re.fullmatch(rf"(?:{verbs})(?: [-+]?\d{{1,5}}){{1,4}}", text):
         return f"!{text}\n".encode("ascii")
     raise ValueError("Use home, i, q, p, ?, mark TEXT or a command from the lab cheat sheet")
 
@@ -256,7 +258,7 @@ def main():
     parser.add_argument("--root", type=Path, default=Path("real_data"))
     parser.add_argument("--session", required=True)
     parser.add_argument("--run", required=True)
-    parser.add_argument("--profile", choices=("lab-cal", "v16", "e2-cma"), default="lab-cal")
+    parser.add_argument("--profile", choices=("lab-cal", "lab-readonly", "v16", "e2-cma"), default="lab-cal")
     parser.add_argument("--firmware-commit", required=True)
     parser.add_argument("--robot-id", default="cm530")
     parser.add_argument("--battery-v", type=float)

@@ -88,14 +88,16 @@ class PoseState:
         mujoco.mj_forward(self.model, self.data)
 
     def table(self, now):
-        lines = ["Fixed base | stale and uncalibrated joints retain their last rendered angle",
-                 " ID Joint       Ticks  Deg    Torque   Limits     Observed    Soft limits  Age ms   Status"]
+        lines = ["Body-relative only | base position and attitude unknown | stale poses are held, not estimated",
+                 " ID Joint       Ticks    Deg  Neutral tick/deg  Torque   Limits     Observed    Soft limits  Age ms   Status"]
         for id, entry in self.entries.items():
             row = self.latest.get(id)
             ticks = tick_sample(row) if row else None
             radians = angle(entry, ticks)
             age = max(0, (now - int(row["host_monotonic_ns"])) / 1e6) if row else None
             status = "missing" if row is None else "stale" if age > STALE_NS / 1e6 else "invalid" if ticks is None else "valid"
+            if status == "valid" and radians is None:
+                status = "unmapped"
             cw, ccw = (entry.get(k) for k in ("cw_limit_ticks", "ccw_limit_ticks"))
             outside = ticks is not None and cw is not None and ccw is not None and not cw <= ticks <= ccw
             soft = (entry.get("proposed_soft_min_ticks"), entry.get("proposed_soft_max_ticks"))
@@ -103,11 +105,15 @@ class PoseState:
             limit = f"{cw}..{ccw}" if None not in (cw, ccw) else "-"
             observed = "..".join(map(str, self.observed[id])) if id in self.observed else "-"
             soft_label = "..".join(map(str, soft)) if None not in soft else "-"
-            deg = f"{math.degrees(radians):.1f}" if radians is not None else "-"
+            deg = f"{math.degrees(radians):.1f}" if status == "valid" else "-"
+            neutral_tick = entry.get("neutral_ticks")
+            reference = entry.get("q_ref_rad")
+            neutral = f"{neutral_tick if neutral_tick is not None else '-'}/" + (
+                f"{math.degrees(reference):.1f}" if reference is not None else "-")
             torque = row["torque_enabled"] if row and row["torque_enabled"] else "-"
             age_label = f"{age:.0f}" if age is not None else "-"
             lines.append(f"{id:3} {JOINTS[id]:10} {str(ticks if ticks is not None else '-'):>5} {deg:>6} "
-                         f"{torque:^7} {limit:10} {observed:11} {soft_label:12} {age_label:>6}  {status}{' OUTSIDE' if outside else ''}")
+                         f"{neutral:16} {torque:^7} {limit:10} {observed:11} {soft_label:12} {age_label:>6}  {status}{' OUTSIDE' if outside else ''}")
         return "\n".join(lines)
 
 

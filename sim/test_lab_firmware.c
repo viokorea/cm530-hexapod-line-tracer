@@ -90,6 +90,18 @@ int main(void) {
     ticks=65000; assert(lab_now()==32500);
     ticks+=1000; assert(lab_now()==33000);
 
+#ifdef CM530_LAB_READONLY
+    static const char *const commands[] = {"servo 16 15 300\n", "gait 30 30 1 0\n", "track 15\n",
+                                            "release 16 5300\n", "lock 16 5300\n", "monitor 1 100\n"};
+    unsigned index;
+    for (index=0; index<sizeof(commands)/sizeof(commands[0]); ++index) {
+        reset_fixture(); received=commands[index];
+        lab_command();
+        assert(writes==0 && torque_writes==0 && pose_count==0);
+    }
+    for (unsigned key=0; key<256; ++key)
+        if (key!='!' && key!='i' && key!='p') assert(lab_key((byte)key));
+#else
     reset_fixture(); abort_at=30;
     lab_gait(30,30,1,0);
     assert(abort_seen && lab_aborted && pose_count==2 && last_pose==-1 && !stance_ready);
@@ -121,6 +133,7 @@ int main(void) {
     servo_position=525;
     lab_teach(16,1);
     assert(lab_released_id==0 && torque_state==1 && goal_position==525 && writes==1 && !stance_ready);
+#endif
 
     puts("lab firmware mock-IO smoke passed");
     return 0;

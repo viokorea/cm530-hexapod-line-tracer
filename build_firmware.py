@@ -109,8 +109,11 @@ def build(sdk: Path, winarm: Path, output: Path, profile: str) -> None:
         main_source = project / "APP" / "src" / "main.c"
         if profile == "e2-cma":
             main_source.write_bytes(b"#define CM530_E2_CMA 1\n" + source.read_bytes())
-        elif profile == "lab-cal":
-            main_source.write_bytes(b"#define CM530_LAB_CAL 1\n" + source.read_bytes())
+        elif profile in ("lab-cal", "lab-readonly"):
+            defines = b"#define CM530_LAB_CAL 1\n"
+            if profile == "lab-readonly":
+                defines += b"#define CM530_LAB_READONLY 1\n"
+            main_source.write_bytes(defines + source.read_bytes())
             copy2(source.with_name("lab_calibration.inc"), main_source.with_name("lab_calibration.inc"))
         else:
             copy2(source, main_source)
@@ -136,8 +139,8 @@ def main() -> None:
     parser.add_argument("--winarm", type=Path, help="Use an existing extracted WinARM directory")
     parser.add_argument("--cache", type=Path, default=Path(".deps"), help="Download cache directory")
     parser.add_argument("--output", type=Path, default=Path("dist"), help="Directory for the two output files")
-    parser.add_argument("--profile", choices=("v16", "e2-cma", "lab-cal"), default="v16",
-                        help="Select baseline, fixed E2 gait, or lab instrumentation")
+    parser.add_argument("--profile", choices=("v16", "e2-cma", "lab-cal", "lab-readonly"), default="v16",
+                        help="Select baseline, fixed E2 gait, lab instrumentation, or motor-read-only monitoring")
     args = parser.parse_args()
     if os.name != "nt":
         parser.error("the pinned WinARM toolchain runs on Windows; see Releases for the ready-to-upload bin")

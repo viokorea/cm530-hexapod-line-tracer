@@ -445,17 +445,18 @@ static void lab_command(void)
     }
     if (strcmp(line, "ir") == 0 && count == 2 && values[0] >= 20 && values[0] <= 200 && values[1] >= 10 && values[1] <= 200)
         lab_ir((word)values[0], (word)values[1]);
+    else if (strcmp(line, "sync") == 0 && count == 1 && values[0] >= 0)
+        lab_sync((word)values[0]);
+    else if (strcmp(line, "monitor") == 0 && count == 2 && values[0] >= 1 && values[0] <= 200 &&
+             values[1] >= 100 && values[1] <= 500)
+        lab_monitor((word)values[0], (word)values[1]);
+#ifndef CM530_LAB_READONLY
     else if (!lab_released_id && strcmp(line, "servo") == 0 && count == 3 && values[0] > 0 && values[0] <= 16 &&
              values[1] && abs(values[1]) <= 30 && values[2] >= 100 && values[2] <= 420)
         lab_servo((byte)values[0], values[1], (word)values[2]);
     else if (!lab_released_id && strcmp(line, "gait") == 0 && count == 4 && abs(values[0]) <= 45 && abs(values[1]) <= 45 &&
              (values[0] || values[1]) && values[2] >= 1 && values[2] <= 5 && (values[3] == 0 || values[3] == 1))
         lab_gait(values[0], values[1], (word)values[2], values[3]);
-    else if (strcmp(line, "sync") == 0 && count == 1 && values[0] >= 0)
-        lab_sync((word)values[0]);
-    else if (strcmp(line, "monitor") == 0 && count == 2 && values[0] >= 1 && values[0] <= 200 &&
-             values[1] >= 100 && values[1] <= 500)
-        lab_monitor((word)values[0], (word)values[1]);
     else if (count == 2 && values[0] > 0 && values[0] <= 16 && values[1] == 5300 &&
              (strcmp(line, "release") == 0 || strcmp(line, "lock") == 0))
         lab_teach((byte)values[0], strcmp(line, "lock") == 0);
@@ -465,7 +466,9 @@ static void lab_command(void)
             run_track();
             lab_end(stance_ready ? LAB_DONE : LAB_FAULT);
         } else lab_end(LAB_FAULT);
-    } else goto invalid;
+    }
+#endif
+    else goto invalid;
     return;
 invalid:
     lab_row(lab_now(), 'R', 2U, LAB_IDLE, LAB_BAD_COMMAND, 0, 0, 0, 0);
@@ -474,6 +477,10 @@ invalid:
 static int lab_key(byte key)
 {
     if (key == '!') lab_command();
+#ifdef CM530_LAB_READONLY
+    else if (key == '?') print_menu();
+    else if (key == 'i' || key == 'p') return 0;
+#else
     else if (key == 'o') {
         int ready;
         if (lab_released_id) {
@@ -495,5 +502,6 @@ static int lab_key(byte key)
     } else if (strchr("12hkwtrgsxy", key) != 0) {
         TX("Use bounded lab commands via ! or ? for help.\r\n");
     } else return 0;
+#endif
     return 1;
 }

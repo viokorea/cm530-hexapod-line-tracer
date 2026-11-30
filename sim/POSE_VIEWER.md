@@ -4,7 +4,7 @@ Status: `lab-cal` read-only monitor and supported manual teach implemented. Host
 
 ## Quick start
 
-With the CM-530 on the `lab-cal` image, start `lab_collect.py` as documented in [LAB_DATA_PROTOCOL.md](LAB_DATA_PROTOCOL.md). Enter `monitor 100 100` for ten seconds of read-only polling. The result includes `pose_stream.csv` and `joint_limits.csv`. `monitor 1 100` captures a single snapshot while the robot is held still. Wait for `monitor done` before entering another command.
+Start with `lab-readonly` and the matching collector profile in [LAB_DATA_PROTOCOL.md](LAB_DATA_PROTOCOL.md). Enter `monitor 100 100` for nominal ten seconds of polling. The result includes `pose_stream.csv` and `joint_limits.csv`. `monitor 1 100` captures a stationary snapshot. Wait for `monitor done` before entering another command. Switch to `lab-cal` and its matching collector profile only for supported manual teaching and motor tests.
 
 ```sh
 python sim/live_pose.py real_data/lab-01/runs/pose/pose_stream.csv \
@@ -35,12 +35,12 @@ Visualize the actual 12-joint pose in real time on a PC, record neutral ticks an
 AX-12A uses a 0..1023 position reading, nominal 300 degrees / 1023 ticks. Configured electrical CW/CCW angle limits are distinct from actual assembled collision-free workspace and software safety limits. A torque-off joint can move under gravity; support before release. See [AX-12A manual](https://emanual.robotis.com/docs/en/dxl/ax/ax-12a/) and [RoboPlus Manager](https://emanual.robotis.com/docs/en/software/rplus1/manager/).
 
 ## PC viewer
-Suggested entry point: sim/live_pose.py (name provisional). Python + pyserial + existing MuJoCo MJCF and passive viewer; Windows/macOS support where viewer backend permits. Use kinematic forward evaluation (mj_forward) with measured joint qpos, not mj_step or motor goals. Default fixed base: true world position and body orientation are unobservable from joint encoders alone. Optional externally calibrated AprilTag pose can set floating base; indicate source clearly.
+`sim/live_pose.py` reads collector CSVs and calls `mj_forward` with measured joint positions. The fixed base gives a body-relative view. Record absolute chassis position and attitude separately with the calibrated external camera.
 
-- 3D orbit/zoom and top/side/front views, current body-relative pose; optional translucent goal pose only when goal data exists.
+- 3D orbit/zoom and top/side/front views of the body-relative pose.
 - 12-joint table: ID, leg, raw ticks, mapped degrees, neutral, configured limits, observed min/max, conservative soft limits, torque state, valid/stale status, sample age.
 - Start/stop recording, select joint, capture neutral/low/high/reference poses, export YAML/CSV and replay offline; default UI must not send motion commands.
-- Stream position snapshots with individual timestamps and validity; start at 10 Hz full-pose display, increase only after measuring actual bus/serial load. UI interpolates for display only, preserves raw data; missing feedback marked stale, never converted to zero.
+- Each joint has a timestamp and validity flag. The viewer holds the last rendered angle for missing, stale or unmapped joints and labels the status. It leaves stale mapped angles blank in the table. Start at a nominal 10 Hz and measure actual bus and serial cadence.
 - Per-joint mapping: q_rad = q_ref_rad + sign * (ticks - neutral_ticks) * (300*pi/(180*1023)); sign and reference pose must be measured for each mounted joint, not inferred from left/right names. Use actual model joint names/qpos addresses and axis definitions. Validate all 12 mappings and units. No silent clipping of observed positions; highlight outside limits.
 - Save raw tick traces and named poses. Model geometry remains a separate calibration input. Encoder pose does not identify absolute base attitude, foot contact force or external collisions; AprilTag/video and direct inspection complement it.
 

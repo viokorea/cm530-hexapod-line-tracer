@@ -4,17 +4,28 @@ Purpose: obtain synchronized real data for system identification, IR calibration
 
 ## Start here
 
-The shared `File Transfer/project1/lab-p0` package contains `CM530-lab-cal-upload.bin`, the backup v16 and E2 upload files, collector, pose tool, print PDF, and forms. Keep `FIRMWARE.txt` with the package. Flash `CM530-lab-cal-upload.bin` using the documented Mac `picocom` and `#` → `L` → `Ctrl+A` then `Ctrl+S` → `GO` procedure. Exit picocom with `Ctrl+A` then `Ctrl+X` before opening the collector. The lab banner is `CM530 lab-cal protocol 1`. [CM-530 upload procedure](../README.md#macos-전송과-주행)
+Use `CM530-lab-readonly-upload.bin` for the first connection. Its firmware accepts encoder monitoring, IR capture and AUX sync. For supported manual teaching or bounded motor tests, flash `CM530-lab-cal-upload.bin` and select `--profile lab-cal`. Both images and the v16/E2 recovery and comparison files are in `File Transfer/project1/lab-p0`. Use `#`, `L`, `Ctrl+A` then `Ctrl+S`, and `GO` to flash. Exit picocom with `Ctrl+A` then `Ctrl+X` before starting the collector. [Upload procedure](../README.md#macos-전송과-주행) · [Handoff](../HANDOFF.md)
 
 ```sh
 python3 -m venv lab-venv
 . lab-venv/bin/activate
 python -m pip install -r sim/lab-requirements.txt
 python sim/lab_collect.py --port /dev/cu.usbserial-AL00RFXJ \
-  --session lab-01 --run supported-check --firmware-commit "$(awk '/^Commit / {print $2; exit}' FIRMWARE.txt)"
+  --profile lab-readonly --session lab-01 --run readonly-check \
+  --firmware-commit "$(awk '/^Commit / {print $2; exit}' FIRMWARE.txt)"
 ```
 
-On Windows use the local COM number, virtual-environment Python and literal hash from `FIRMWARE.txt`. Start a fresh collector run ID for each IR point, servo condition or video run. Keep the original `.mp4` and copy it into the same run folder after recording.
+On Windows, replace `COM3` with the local port.
+
+```powershell
+python -m venv lab-venv
+$py = '.\lab-venv\Scripts\python.exe'
+& $py -m pip install -r sim/lab-requirements.txt
+$fw = ((Get-Content FIRMWARE.txt -TotalCount 1) -split ' ')[1]
+& $py sim/lab_collect.py --port COM3 --profile lab-readonly --session lab-01 --run readonly-check --firmware-commit $fw
+```
+
+Start a fresh collector run ID for each IR point, servo condition or video run. Keep the original `.mp4` and copy it into the same run folder after recording.
 
 | At the `lab>` prompt | Expected action |
 |---|---|
