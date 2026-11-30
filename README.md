@@ -30,3 +30,18 @@ picocom -b 57600 --logfile ir-track-v16.log --send-cmd /bin/cat /dev/cu.usbseria
 ## 현재 기준선
 
 v16은 직진 보폭 설정 30틱과 AX-12A Moving Speed 설정 420을 사용합니다. 보행 중에는 좌우 앞 허벅지의 실제 위치와 목표 위치를 같은 반걸음에서 비교합니다. IR CSV는 `sample,position,motion,phase,ir_I,ir_IV` 순서이고, 조향 판단은 `TRACK ADC` 줄에 따로 출력됩니다.
+
+## MuJoCo 보행 및 강화학습 실험
+
+`sim/cm530_hexapod.xml`은 모터 12개의 순서와 좌우 관절 방향을 펌웨어에 맞춘 MuJoCo 모델입니다. 링크 치수, 질량, 마찰, 서보 응답과 IR 반사 모델은 첫 시뮬레이션을 위한 추정값입니다. 실측 CAD나 조립 치수가 확보되면 해당 값을 교체하세요. [MuJoCo 모델링 문서](https://mujoco.readthedocs.io/en/stable/modeling.html)
+
+```powershell
+python -m venv .sim-venv
+.\.sim-venv\Scripts\python.exe -m pip install -r .\sim\requirements.txt
+.\.sim-venv\Scripts\python.exe .\sim\train.py --viewer
+.\.sim-venv\Scripts\python.exe .\sim\train.py --steps 4096
+```
+
+학습 정책은 현재와 이전의 왼쪽·오른쪽 IR 반사값을 입력받아 보행 한 주기마다 조향을 보정합니다. 관절 목표값은 tripod 제어기가 계산합니다. 시뮬레이터의 실제 위치는 보상과 평가에 사용하고 정책 입력은 IR로 구성했습니다. 기준 제어기와 PPO는 동일한 여덟 초기 조건에서 전진 거리와 평균 횡오차로 비교합니다.
+
+`dist/sim/ppo_steering.zip`은 Python에서 실행하는 정책 체크포인트이고 `dist/sim/evaluation.json`은 평가 결과입니다. 실물 적용에는 IR 보정과 링크·서보 모델 검증, 외부 조향 명령을 받는 CM-530 펌웨어가 필요합니다.
