@@ -123,3 +123,7 @@ Metadata: commit, firmware profile, run ID, robot ID, battery voltage, surface, 
 
 ## Implementation acceptance before lab
 Separate calibration build compiles, v16/E2 still build; parser passes synthetic data and dropped-packet tests; existing fit_servo parser compatibility checked; stop checked during bounded motion; logging overhead measurable; AprilTag and video sync tested on a sample; command cheat sheet and measurement form available. Hardware tests remain pending.
+
+## P0 live pose and joint range measurement
+
+See [POSE_VIEWER.md](POSE_VIEWER.md). Before servo response and walking tests, verify joint mapping, capture neutral poses and conservative observed operating ranges using supported, torque-off manual teaching. Save per-joint calibration YAML and raw pose stream. Do not explore hard stops or automatically expand powered limits.
