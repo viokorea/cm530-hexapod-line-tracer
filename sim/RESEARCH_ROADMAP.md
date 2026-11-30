@@ -43,3 +43,7 @@ Collect synchronized commands, goal/present ticks, IR and external video pose; s
 - P1 lab: geometry, track, IR, servo response, open-loop motion, baseline synchronized logs/video.
 - P2 home: fit/validate model; GPU parity benchmark; E9/E10/E13/E15.
 - P3 lab: compare shortlisted candidates against v16. E11/E12/E14 are exploratory, not competition requirements.
+
+## Live pose calibration prerequisite
+
+P0 also includes a read-only digital twin viewer and explicit supported manual-teach mode; see [POSE_VIEWER.md](POSE_VIEWER.md). Use measured joint reference offsets, directions and conservative approved bounds for E10–E14 and E17. Encoder-only visualization is body-relative; external video provides base pose when calibrated.
