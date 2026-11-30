@@ -1,9 +1,11 @@
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
 from benchmark import FINISH_HALF_WIDTH, Trial
 from controller import DARK, WHITE, LineController, SweepHint, filtered_darkness
+from fit_servo import fit, synthetic
 from track import Track, courses
 from train import Gait
 
@@ -54,12 +56,33 @@ class ControllerTests(unittest.TestCase):
 
 class BenchmarkTests(unittest.TestCase):
     def test_half_step_benchmark_finishes_a_short_straight(self):
-        trial = Trial(Track([(0, 0), (0.25, 0)]), Gait(), seed=100, derivative_gain=0)
+        trial = Trial(Track([(0, 0), (0.25, 0)]), Gait(), seed=100, contact_metrics=True)
         result = trial.run(time_limit=20)
         self.assertEqual(result["outcome"], "finished")
         self.assertGreater(result["half_steps"], 1)
         self.assertGreater(result["finish_seconds"], 0)
         self.assertAlmostEqual(result["progress_m"], 0.25)
+        self.assertAlmostEqual(sum(result["phase_seconds"].values()), result["sim_seconds"])
+        self.assertGreater(result["sweep_slip_per_contact_sample_m"], 0)
+
+    def test_adaptive_action_leaves_recovery_targets_and_gait_unchanged(self):
+        gait = Gait()
+        trial = Trial(Track(courses()["straight"]), gait, seed=100, cpg=True)
+        trial.readings = np.array([0, 0])
+        trial.controller.last_direction = 1
+        with patch.object(trial, "move", wraps=trial.move) as move:
+            trial.step(20, adjustment=(8, 5, 0.88))
+            move.assert_called_once_with(0, (-30, -30), gait, cpg=False)
+
+
+class ServoFitTests(unittest.TestCase):
+    def test_noisy_synthetic_responses_recover_grid_values(self):
+        traces, expected = synthetic()
+        for joint, rows in traces.items():
+            result = fit(rows)
+            actual = (result["command_delay_ms"], result["rate_scale"], result["position_lag_ms"])
+            np.testing.assert_allclose(actual, expected[joint])
+            self.assertLess(result["rmse_ticks"], 1)
 
 
 if __name__ == "__main__":

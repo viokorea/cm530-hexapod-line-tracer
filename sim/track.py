@@ -28,12 +28,12 @@ def s_bend(start):
     return first.tolist() + second[1:].tolist()
 
 
-def courses():
+def courses(scale=(1.0, 1.0)):
     quarter = arc((0.65, 0.48), 0.48, -np.pi / 2, 0).tolist()
     hairpin = arc((0.80, 0.23), 0.23, -np.pi / 2, np.pi / 2).tolist()
     bend = s_bend((0.65, 0.0))
     x, y = bend[-1]
-    return {
+    suite = {
         "straight": [(0, 0), (1.8, 0)],
         "curve": [(0, 0), *quarter, (1.13, 1.05)],
         "corner": [(0, 0), (0.80, 0), (0.80, 0.85)],
@@ -41,6 +41,7 @@ def courses():
         "hairpin": [(0, 0), *hairpin, (0.17, 0.46)],
         "mixed": [(0, 0), *bend, (x + 0.55, y), (x + 0.55, y - 0.85)],
     }
+    return {name: np.asarray(points) * scale for name, points in suite.items()}
 
 
 class Track:
