@@ -1,11 +1,92 @@
 """Build and package the CM-530 firmware with the ROBOTIS SDK and WinARM."""
 
 import argparse
+from hashlib import sha256
 import os
 from pathlib import Path
-from shutil import copy2, copytree, ignore_patterns
+from shutil import copy2, copyfileobj, copytree, ignore_patterns
 from subprocess import run
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from urllib.error import URLError
+from urllib.request import urlopen
+from zipfile import ZipFile
+
+
+ROBOTIS_DOWNLOADS = "https://robotis.s3.ap-northeast-2.amazonaws.com/support"
+SDK_ARCHIVE = (
+    "embeddec_c(cm530_v1_02).zip",
+    f"{ROBOTIS_DOWNLOADS}/ko/baggage_files/embeded_c/embeddec_c%28cm530_v1_02%29.zip",
+    "2f996cdd2e09c00d6cdb7070f704d783903894dd0386769fec7cd1928adaef8f",
+)
+WINARM_ARCHIVE = (
+    "WinARM_20080331_testing.zip",
+    f"{ROBOTIS_DOWNLOADS}/en/software/embeded_c/WinARM_20080331_testing.zip",
+    "b4224bc65d845ebc1178f16d41a6f961384203878c94d6d2e0e58cb1ddc706ba",
+)
+MSYS_ARCHIVE = (
+    "msys-1.0-vista64.zip",
+    "https://www.madwizard.org/download/electronics/msys-1.0-vista64.zip",
+    "a457a9989bcbde4a3eea0b3c140f7f308df80254cc7cddb54e0ca3e07bf57d9c",
+)
+
+
+def digest(path: Path) -> str:
+    result = sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            result.update(chunk)
+    return result.hexdigest()
+
+
+def download(archive: tuple[str, str, str], cache: Path) -> Path:
+    name, url, expected = archive
+    cache.mkdir(parents=True, exist_ok=True)
+    destination = cache / name
+    if destination.is_file() and digest(destination) == expected:
+        return destination
+
+    print(f"Downloading {name}", flush=True)
+    staging = NamedTemporaryFile(dir=cache, delete=False)
+    temporary = Path(staging.name)
+    try:
+        with staging, urlopen(url, timeout=60) as response:
+            copyfileobj(response, staging)
+        if digest(temporary) != expected:
+            raise SystemExit(f"SHA-256 mismatch for {name}; check the vendor archive before using it.")
+        temporary.replace(destination)
+    except URLError as error:
+        raise SystemExit(f"Could not download {name}: {error.reason}") from error
+    finally:
+        temporary.unlink(missing_ok=True)
+    return destination
+
+
+def extract(archive_path: Path, directory: Path, include: tuple[str, ...]) -> None:
+    with ZipFile(archive_path) as archive:
+        for entry in archive.infolist():
+            # Some directory entries in the legacy SDK use DOS attributes and
+            # have no trailing slash.
+            if entry.is_dir() or entry.external_attr & 0x10:
+                continue
+            if entry.filename.startswith(include):
+                archive.extract(entry, directory)
+
+
+def get_sdk(cache: Path, directory: Path) -> Path:
+    extract(
+        download(SDK_ARCHIVE, cache),
+        directory,
+        ("01 LED/APP/", "01 LED/stm32f10x_lib/", "01 LED/Makefile",
+         "01 LED/stm32.ld", "01 LED/stm32f10x_conf.h"),
+    )
+    return directory / "01 LED"
+
+
+def get_winarm(cache: Path, directory: Path) -> Path:
+    extract(download(WINARM_ARCHIVE, cache), directory, ("WinARM/",))
+    winarm = directory / "WinARM"
+    extract(download(MSYS_ARCHIVE, cache), winarm / "utils" / "bin", ("msys-1.0.dll",))
+    return winarm
 
 
 def build(sdk: Path, winarm: Path, output: Path) -> None:
@@ -44,11 +125,19 @@ def build(sdk: Path, winarm: Path, output: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sdk", type=Path, required=True, help="Extracted CM-530 SDK's 01 LED directory")
-    parser.add_argument("--winarm", type=Path, required=True, help="Extracted WinARM directory")
+    parser.add_argument("--sdk", type=Path, help="Use an existing extracted SDK's 01 LED directory")
+    parser.add_argument("--winarm", type=Path, help="Use an existing extracted WinARM directory")
+    parser.add_argument("--cache", type=Path, default=Path(".deps"), help="Download cache directory")
     parser.add_argument("--output", type=Path, default=Path("dist"), help="Directory for the two output files")
     args = parser.parse_args()
-    build(args.sdk.resolve(), args.winarm.resolve(), args.output.resolve())
+    if os.name != "nt":
+        parser.error("the pinned WinARM toolchain runs on Windows; see Releases for the ready-to-upload bin")
+    with TemporaryDirectory(prefix="cm530-deps-") as directory:
+        workspace = Path(directory)
+        cache = args.cache.resolve()
+        sdk = args.sdk.resolve() if args.sdk else get_sdk(cache, workspace)
+        winarm = args.winarm.resolve() if args.winarm else get_winarm(cache, workspace)
+        build(sdk, winarm, args.output.resolve())
 
 
 if __name__ == "__main__":

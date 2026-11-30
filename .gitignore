@@ -1,5 +1,7 @@
 /dist/
 /logs/
+/.deps/
+/.sim-venv/
 __pycache__/
 *.bin
 *.elf
