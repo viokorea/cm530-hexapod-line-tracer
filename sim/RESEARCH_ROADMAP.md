@@ -1,6 +1,6 @@
 # Hexapod Line Tracer — Research Roadmap
 
-Status: proposal, not implemented or hardware-validated. Goal: minimize real-world completion time while maintaining reliability with the existing CM-530, 12 AX-12A servos and two IR sensors. Camera is an external measurement tool, not a competition sensor.
+Goal: minimize real-world completion time while maintaining reliability with the existing CM-530, 12 AX-12A servos and two IR sensors. The camera is external measurement equipment. P0 tools and tests are in the [lab protocol](LAB_DATA_PROTOCOL.md). Completed simulation pilots and hardware validation gaps are in [P2 results](P2_RESULTS.md).
 
 ## Baseline
 Preserve main/v16, E0–E8 and checkpoints. See [STUDY.md](STUDY.md) for measured simulation results. E0 audit: 17/24, 71.57 s; E2+E4: 22/24, 47.53 s (success-conditioned median). E4 seed sensitivity and the motor-disturbance result remain limitations. These are not hardware results. E2 firmware is available as a separate build; validate it before deploying learned policies.
