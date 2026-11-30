@@ -20,17 +20,29 @@
 #define HIP_TRAVEL 80
 #define WALK_HIP_TRAVEL 36
 #define KNEE_LIFT 72
-#define WALK_KNEE_LIFT 42
 #define TURN_SPEED 35U
-#define WALK_SPEED 420U
 #define LEG_COUNT 6U
 #define LIFT_WAIT_MS 1300U
 #define SWEEP_WAIT_MS 2500U
 #define LAND_WAIT_MS 1300U
+#ifdef CM530_E2_CMA
+/* Rounded E2 settings from the MuJoCo study, selected for hardware A/B testing. */
+#define WALK_KNEE_LIFT 45
+#define WALK_SPEED 368U
+#define WALK_LIFT_WAIT_MS 92U
+#define WALK_SWEEP_SETTLE_MS 12U
+#define WALK_SWEEP_US_PER_TICK 1449U
+#define WALK_LAND_WAIT_MS 78U
+#define TRACK_TRAVEL 35
+#else
+#define WALK_KNEE_LIFT 42
+#define WALK_SPEED 420U
 #define WALK_LIFT_WAIT_MS 70U
 #define WALK_SWEEP_SETTLE_MS 25U
 #define WALK_SWEEP_US_PER_TICK 1600U
 #define WALK_LAND_WAIT_MS 70U
+#define TRACK_TRAVEL 30
+#endif
 #define WALK_JOINT_TOLERANCE 10
 #define WALK_POSITION_RECHECK_MS 20U
 #define IR_SAMPLE_PERIOD_MS 50U
@@ -45,7 +57,6 @@
 #define TRACK_REACQUIRE_MIN 23
 #define TRACK_DEADBAND 14
 #define TRACK_RELIABLE_DIRECTION 18
-#define TRACK_TRAVEL 30
 #define TRACK_MAX_CORRECTION 18
 #define TRACK_SEARCH_TRAVEL 48
 #define TRACK_SEARCH_BACK_STEPS 2U
@@ -312,7 +323,11 @@ static void import_home_key(byte key)
 
 static void print_menu(void)
 {
+#ifdef CM530_E2_CMA
+    TX("\r\nCM530 tripod track demo E2 CMA-ES\r\n");
+#else
     TX("\r\nCM530 tripod track demo v16\r\n");
+#endif
     TX("h = hip calibration, k = knee calibration, then leg 1-6\r\n");
     TX("Legs: 1 LF, 2 LM, 3 LR, 4 RR, 5 RM, 6 RF\r\n");
     TX("+/- record direction, n teach home, o move to saved home, i IR\r\n");

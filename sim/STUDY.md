@@ -66,3 +66,15 @@ foreach ($method in @('e1', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'cpg', 'teacher'
 ```
 
 실물 서보 보정용 `fit_servo.py --input <로그.csv>`는 `time_ms,joint,goal_ticks,present_ticks,speed` 열을 읽습니다. 각 관절에서 목표 변화 시각과 실제 위치를 함께 기록하면 명령 지연, 응답 속도 배율과 위치 지연을 추정할 수 있습니다. 인공 잡음을 넣은 합성 응답에서 두 관절의 입력 파라미터를 복원했고, 위치 오차 RMSE는 0.70틱과 0.86틱이었습니다. 실물 모델을 보정하려면 공중과 지면 접촉 조건의 측정 로그가 필요합니다.
+
+## 실험실 A/B용 펌웨어
+
+기준 파일은 v16 릴리스의 `CM530-track-v16-upload.bin`입니다. E2 후보는 다음 명령으로 빌드하고 생성된 `dist/lab/e2-cma/CM530-upload.bin`을 `CM530-track-e2-cma-upload.bin`으로 복사합니다. 보드에 전송할 파일은 ByteSum이 붙은 `*-upload.bin`입니다. [v16 기준 파일](https://github.com/viokorea/cm530-hexapod-line-tracer/releases/tag/v16)
+
+```powershell
+python .\build_firmware.py --profile e2-cma --output dist/lab/e2-cma
+```
+
+E2는 `g` 추종 시 기준 보폭 35틱을 사용하며 발 올림 45틱, 속도 368, 들어 올림·착지 대기 92/78ms, 스윕 고정 대기 12ms와 1,449µs/틱을 적용합니다. 터미널 배너는 `CM530 tripod track demo E2 CMA-ES`입니다. 보행 명령 `w`는 보폭 36틱의 한 주기 동작 점검용입니다. 기본 빌드의 v16 바이너리가 기존 릴리스와 일치하고 E2의 ByteSum이 맞는 것을 확인했습니다.
+
+[macOS 전송 절차](../README.md#macos-전송과-주행)에 따라 v16에서 출발점과 기준 기록을 잡습니다. E2를 올린 뒤 `o`로 초기 자세를 맞추고 `i`로 센서(왼쪽 IV, 오른쪽 I)를 확인합니다. `w`로 한 주기 동작을 확인한 뒤 `g`로 짧은 직선, 90도 코너, 전체 트랙 순서로 시험합니다. 두 버전의 정식 비교는 같은 출발선·배터리 조건에서 3회씩 시행하고, `s`로 기록을 시작한 뒤 `g`로 출발하고 종료 시 `q`, `x` 순서로 입력합니다. 완주 시간, 이탈·복귀, 도달 시간 초과와 수동 정지 시점을 버전별 로그와 함께 남깁니다.
