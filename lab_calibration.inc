@@ -5,7 +5,7 @@
 #define LAB_CAPACITY 900U
 #define LAB_SYNC_PIN GPIO_Pin_12
 
-enum LabJob { LAB_IDLE, LAB_IR, LAB_SERVO, LAB_GAIT, LAB_TRACK, LAB_HOME, LAB_SYNC };
+enum LabJob { LAB_IDLE, LAB_IR, LAB_SERVO, LAB_GAIT, LAB_TRACK, LAB_HOME, LAB_SYNC, LAB_MONITOR, LAB_TEACH };
 enum LabResult { LAB_START, LAB_DONE, LAB_ABORT, LAB_FAULT, LAB_LIMIT, LAB_BAD_COMMAND };
 
 typedef struct {
@@ -20,6 +20,8 @@ static LabRow lab_buffer[LAB_CAPACITY];
 static u32 lab_seq, lab_ms, lab_deadline;
 static word lab_clock_previous, lab_count, lab_halfstep;
 static byte lab_job, lab_aborted, lab_timeout, lab_submillisecond;
+static byte lab_released_id;
+static word lab_release_position;
 
 static u32 lab_now(void)
 {
@@ -151,6 +153,78 @@ static Joint *lab_joint(byte id)
         if (legs[index].knee.id == id) return &legs[index].knee;
     }
     return 0;
+}
+
+static int lab_joint_limits(byte id, word *low, word *high)
+{
+    return dxl_read_register_once(id, P_CW_ANGLE_LIMIT_L, 2U, low) == 1 &&
+           dxl_read_register_once(id, P_CCW_ANGLE_LIMIT_L, 2U, high) == 1 && *low < *high && *high <= 1023U;
+}
+
+static void lab_monitor(word snapshots, word period)
+{
+    word snapshot;
+    byte index;
+    lab_start(LAB_MONITOR, 60000U);
+    for (index = 0U; index < 2U * LEG_COUNT && !lab_interrupt(); ++index) {
+        Joint *joint = index % 2U ? &legs[index / 2U].knee : &legs[index / 2U].hip;
+        word low, high;
+        int valid = lab_joint_limits(joint->id, &low, &high);
+        lab_row(lab_now(), 'L', 4U, joint->id, valid ? low : -1, valid ? high : -1, valid, 0, 0);
+    }
+    for (snapshot = 0U; snapshot < snapshots && !lab_interrupt(); ++snapshot) {
+        u32 start = lab_now();
+        for (index = 0U; index < 2U * LEG_COUNT && !lab_interrupt(); ++index) {
+            Joint *joint = index % 2U ? &legs[index / 2U].knee : &legs[index / 2U].hip;
+            word position, torque;
+            int valid = lab_position(joint->id, &position);
+            u32 measured = lab_now();
+            int torque_ok = dxl_read_register_once(joint->id, P_TORQUE_ENABLE, 1U, &torque) == 1 && torque <= 1U;
+            lab_row(measured, 'M', 6U, snapshot, joint->id, valid ? position : -1,
+                    torque_ok ? torque : -1, valid, !valid ? 1 : !torque_ok ? 2 : 0);
+        }
+        lab_wait_period(start, period);
+    }
+    lab_end(LAB_DONE);
+}
+
+static void lab_teach(byte id, int enable)
+{
+    Joint *joint = lab_joint(id);
+    word position, low, high, torque, goal, confirmed;
+    lab_start(LAB_TEACH, 2000U);
+    stance_ready = 0;
+    gait_speed = 0;
+    if (!joint || (enable ? lab_released_id != id : lab_released_id != 0U) ||
+        !lab_joint_limits(id, &low, &high) || !lab_position(id, &position) || position < low || position > high ||
+        !dxl_read_register(id, P_TORQUE_ENABLE, 1U, &torque) || torque != (enable ? 0U : 1U) || lab_interrupt()) {
+        lab_end(LAB_FAULT);
+        return;
+    }
+    if (enable) {
+        if (abs((int)position - lab_release_position) > 30 || !set_joint_speed(joint, TURN_SPEED)) {
+            lab_end(LAB_FAULT);
+            return;
+        }
+        dxl_write_word(id, P_GOAL_POSITION_L, position);
+        if (!dxl_read_register(id, P_GOAL_POSITION_L, 2U, &goal) || goal != position ||
+            !lab_position(id, &confirmed) || abs((int)confirmed - position) > 2 || lab_interrupt()) {
+            lab_end(LAB_FAULT);
+            return;
+        }
+    } else {
+        /* Lock out gait even if the torque write succeeds but confirmation fails. */
+        lab_released_id = id;
+        lab_release_position = position;
+    }
+    dxl_write_byte(id, P_TORQUE_ENABLE, (byte)enable);
+    if (!dxl_read_register(id, P_TORQUE_ENABLE, 1U, &torque) || torque != (word)enable) {
+        lab_end(LAB_FAULT);
+        return;
+    }
+    if (enable) lab_released_id = 0U;
+    lab_row(lab_now(), 'T', 3U, id, enable, position, 0, 0, 0);
+    lab_end(LAB_DONE);
 }
 
 static void lab_servo(byte id, int delta, word speed)
@@ -371,15 +445,21 @@ static void lab_command(void)
     }
     if (strcmp(line, "ir") == 0 && count == 2 && values[0] >= 20 && values[0] <= 200 && values[1] >= 10 && values[1] <= 200)
         lab_ir((word)values[0], (word)values[1]);
-    else if (strcmp(line, "servo") == 0 && count == 3 && values[0] > 0 && values[0] <= 16 &&
+    else if (!lab_released_id && strcmp(line, "servo") == 0 && count == 3 && values[0] > 0 && values[0] <= 16 &&
              values[1] && abs(values[1]) <= 30 && values[2] >= 100 && values[2] <= 420)
         lab_servo((byte)values[0], values[1], (word)values[2]);
-    else if (strcmp(line, "gait") == 0 && count == 4 && abs(values[0]) <= 45 && abs(values[1]) <= 45 &&
+    else if (!lab_released_id && strcmp(line, "gait") == 0 && count == 4 && abs(values[0]) <= 45 && abs(values[1]) <= 45 &&
              (values[0] || values[1]) && values[2] >= 1 && values[2] <= 5 && (values[3] == 0 || values[3] == 1))
         lab_gait(values[0], values[1], (word)values[2], values[3]);
     else if (strcmp(line, "sync") == 0 && count == 1 && values[0] >= 0)
         lab_sync((word)values[0]);
-    else if (strcmp(line, "track") == 0 && count == 1 && values[0] >= 1 && values[0] <= 25) {
+    else if (strcmp(line, "monitor") == 0 && count == 2 && values[0] >= 1 && values[0] <= 200 &&
+             values[1] >= 100 && values[1] <= 500)
+        lab_monitor((word)values[0], (word)values[1]);
+    else if (count == 2 && values[0] > 0 && values[0] <= 16 && values[1] == 5300 &&
+             (strcmp(line, "release") == 0 || strcmp(line, "lock") == 0))
+        lab_teach((byte)values[0], strcmp(line, "lock") == 0);
+    else if (!lab_released_id && strcmp(line, "track") == 0 && count == 1 && values[0] >= 1 && values[0] <= 25) {
         lab_start(LAB_TRACK, (u32)values[0] * 1000U);
         if (stance_ready) {
             run_track();
@@ -396,6 +476,10 @@ static int lab_key(byte key)
     if (key == '!') lab_command();
     else if (key == 'o') {
         int ready;
+        if (lab_released_id) {
+            TX("Home blocked while a joint is released.\r\n");
+            return 1;
+        }
         lab_start(LAB_HOME, 20000U);
         lab_home_busy = 1;
         ready = home_saved && initialize_stance(home_positions);
@@ -405,6 +489,7 @@ static int lab_key(byte key)
     } else if (key == '?') {
         print_menu();
         TX("!ir N ms | !servo ID delta speed | !gait L R cycles detail | !track sec | !sync ID; q aborts\r\n");
+        TX("!monitor snapshots ms reads pose. Support the robot before using manual teach.\r\n");
     } else if (key == 'q' || key == 27U) {
         lab_row(lab_now(), 'R', 2U, LAB_IDLE, LAB_ABORT, 0, 0, 0, 0);
     } else if (strchr("12hkwtrgsxy", key) != 0) {

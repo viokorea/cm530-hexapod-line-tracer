@@ -39,13 +39,13 @@ MuJoCo Warp 3.17.0 with Warp 1.19.0 kept physics, rate-limited command replay, p
 
 | Parallel worlds | Physics steps/s | Aggregate simulated seconds/s |
 |---:|---:|---:|
-| 64 | 264,754 | 1,059 |
-| 128 | 509,441 | 2,038 |
-| 256 | 983,953 | 3,936 |
-| 512 | 1,789,830 | 7,159 |
-| 1,024 | 2,772,919 | 11,092 |
+| 64 | 247,448 | 990 |
+| 128 | 474,164 | 1,897 |
+| 256 | 916,672 | 3,667 |
+| 512 | 1,657,308 | 6,629 |
+| 1,024 | 2,673,285 | 10,693 |
 
-The 64-world cold-cache first step took 25.61 s, including kernel compilation. Device-wide free-memory changes are logged. Windows memory pooling makes those deltas unsuitable as per-process peak VRAM. This is open-loop physics throughput with a prototype observation path. PPO training used CPU; curved-course closed-loop controller and longer contact parity remain to be measured. [MuJoCo Warp API](https://mujoco.readthedocs.io/en/stable/mjwarp/api.html)
+The 64-world cold-cache first step took 25.61 s, including kernel compilation. A second parity run at 960 physics steps measured a final chassis-position difference below 0.07 mm, with 3 contacts on both backends at the sampled endpoint. Device-wide free-memory changes are logged. Windows memory pooling makes those deltas unsuitable as per-process peak VRAM. This is open-loop physics throughput with a prototype observation path. PPO training used CPU. Curved-course closed-loop parity remains to be measured. [MuJoCo Warp API](https://mujoco.readthedocs.io/en/stable/mjwarp/api.html)
 
 ## Reproduce on Windows
 

@@ -24,9 +24,13 @@ RECORDS = {
     "Y": ("sync_events", ("event_id", "led_state")),
     "A": ("actions", ("halfstep", "left_ticks", "right_ticks")),
     "R": ("job_events", ("job", "result")),
+    "L": ("joint_limits", ("joint_id", "cw_limit_ticks", "ccw_limit_ticks", "valid")),
+    "M": ("pose_stream", ("snapshot_id", "joint_id", "present_ticks", "torque_enabled", "valid", "error")),
+    "T": ("torque_events", ("joint_id", "torque_enabled", "present_ticks")),
 }
-EXTRAS = {"I": ("sample_index", "sensor", "offset_mm", "height_mm", "surface"), "S": ("joint", "goal_sent_ms")}
-JOBS = ("idle", "ir", "servo", "gait", "track", "home", "sync")
+EXTRAS = {"I": ("sample_index", "sensor", "offset_mm", "height_mm", "surface"),
+          "S": ("joint", "goal_sent_ms"), "M": ("run_id", "monitor_index", "goal_ticks")}
+JOBS = ("idle", "ir", "servo", "gait", "track", "home", "sync", "monitor", "teach")
 RESULTS = ("start", "done", "abort", "fault", "limit", "bad_command")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 
@@ -43,6 +47,7 @@ class Capture:
         self.metadata = metadata
         self.display = display
         self.streams = []
+        self.files = {}
         self.raw = (directory / "serial_raw.log").open("wb")
         self.csv = {kind: self.writer(name, PREFIX + fields + EXTRAS.get(kind, ()))
                     for kind, (name, fields) in RECORDS.items()}
@@ -57,13 +62,16 @@ class Capture:
         self.job_start_ms = None
         self.job_bytes = 0
         self.jobs = []
+        self.monitor_index = 0
         write_metadata(directory / "metadata.yaml", metadata)
 
     def writer(self, name, header):
         stream = (self.directory / f"{name}.csv").open("w", encoding="utf-8", newline="")
         self.streams.append(stream)
+        self.files[name] = stream
         writer = csv.writer(stream)
         writer.writerow(header)
+        stream.flush()
         return writer
 
     def handle(self, raw, stamp):
@@ -90,6 +98,8 @@ class Capture:
                 raise ValueError("bad job status")
             if (kind in ("C", "J") and fields[2] not in JOINTS) or (kind == "S" and fields[0] not in JOINTS):
                 raise ValueError("unknown joint ID")
+            if (kind in ("L", "T") and fields[0] not in JOINTS) or (kind == "M" and fields[1] not in JOINTS):
+                raise ValueError("unknown monitor joint ID")
         except (ValueError, UnicodeDecodeError):
             self.stats["malformed_packets"] += 1
             return
@@ -119,6 +129,8 @@ class Capture:
                 self.job_bytes = len(raw)
                 self.ir_index = 0
                 self.goals.clear()
+                if job == "monitor":
+                    self.monitor_index += 1
             elif self.job_start_ms is not None:
                 duration = (mcu - self.job_start_ms) & 0xFFFFFFFF
                 self.jobs.append(dict(job=job, result=result, duration_ms=duration, telemetry_bytes=self.job_bytes,
@@ -138,7 +150,15 @@ class Capture:
             extras = (JOINTS[joint], self.goals.get((joint, goal)))
         elif kind == "J" and not fields[-1]:
             fields[-2] = ""
+        elif kind == "L" and not fields[-1]:
+            fields[1:3] = "", ""
+        elif kind == "M":
+            fields[2] = fields[2] if fields[4] else ""
+            fields[3] = fields[3] if fields[3] in (0, 1) else ""
+            extras = (self.metadata.get("run_id"), self.monitor_index, "")
         self.csv[kind].writerow((mcu, seq, self.boot, stamp, *fields, *extras))
+        if kind in ("L", "M", "T"):
+            self.files[RECORDS[kind][0]].flush()
 
     def close(self):
         self.raw.close()
@@ -154,12 +174,12 @@ def encode_command(text, profile):
         text = "o"
     if text in ("?", "q", "o", "i", "p") or (profile != "lab-cal" and text in ("g", "s", "x", "w", "t", "r")):
         return text.encode("ascii")
-    if profile == "lab-cal" and re.fullmatch(r"(?:ir|servo|gait|track|sync)(?: [-+]?\d{1,5}){1,4}", text):
+    if profile == "lab-cal" and re.fullmatch(r"(?:ir|servo|gait|track|sync|monitor)(?: [-+]?\d{1,5}){1,4}", text):
         return f"!{text}\n".encode("ascii")
     raise ValueError("Use home, i, q, p, ?, mark TEXT or a command from the lab cheat sheet")
 
 
-def live_capture(capture, port_name, profile):
+def live_capture(capture, port_name, profile, manual_teach=False):
     import serial
 
     stop = threading.Event()
@@ -196,7 +216,16 @@ def live_capture(capture, port_name, profile):
                     capture.host.writerow((time.monotonic_ns(), "mark", text[5:]))
                 elif text:
                     try:
-                        command = encode_command(text, profile)
+                        teach = re.fullmatch(r"(release|lock) (\d{1,2})", text)
+                        if teach:
+                            joint = int(teach[2])
+                            if not manual_teach or profile != "lab-cal" or joint not in JOINTS:
+                                raise ValueError("Manual teach requires --allow-manual-teach and a known joint ID")
+                            if input(f"Support body and limb. Type SUPPORTED {joint} to confirm: ").strip() != f"SUPPORTED {joint}":
+                                continue
+                            command = f"!{teach[1]} {joint} 5300\n".encode("ascii")
+                        else:
+                            command = encode_command(text, profile)
                     except ValueError as error:
                         print(error)
                         continue
@@ -237,6 +266,7 @@ def main():
     parser.add_argument("--height-mm", type=float)
     parser.add_argument("--video", default="overhead.mp4")
     parser.add_argument("--notes", default="")
+    parser.add_argument("--allow-manual-teach", action="store_true")
     args = parser.parse_args()
     if not NAME.fullmatch(args.session) or not NAME.fullmatch(args.run):
         parser.error("session and run IDs must be simple names")
@@ -266,7 +296,7 @@ def main():
                 for raw in stream:
                     capture.handle(raw, time.monotonic_ns())
         else:
-            live_capture(capture, args.port, args.profile)
+            live_capture(capture, args.port, args.profile, args.allow_manual_teach)
     finally:
         capture.close()
     print(f"{path} | {capture.stats}")

@@ -1,6 +1,26 @@
 # Live Pose Viewer & Joint Range Calibration
 
-Status: proposed P0 tool, not implemented or hardware validated. Reuse the existing CM-530 firmware SDK, joint mapping, MuJoCo model and serial collector. No new onboard sensors needed.
+Status: `lab-cal` read-only monitor and supported manual teach implemented. Host mock I/O and synthetic encoder mapping checks cover the monitor, range guard and export. Physical torque, frame rate and safe range still need bench checks.
+
+## Quick start
+
+With the CM-530 on the `lab-cal` image, start `lab_collect.py` as documented in [LAB_DATA_PROTOCOL.md](LAB_DATA_PROTOCOL.md). Enter `monitor 100 100` for ten seconds of read-only polling. The result includes `pose_stream.csv` and `joint_limits.csv`. `monitor 1 100` captures a single snapshot while the robot is held still. Wait for `monitor done` before entering another command.
+
+```sh
+python sim/live_pose.py real_data/lab-01/runs/pose/pose_stream.csv \
+  --capture-name neutral --set-neutral --export-calibration joint_calibration.yaml
+```
+
+Measure each joint's sign and reference angle and fill `sign` and `q_ref_rad` in the YAML. The viewer leaves unset joints at their model pose and still shows raw ticks. Start a new monitor command and run the viewer in another terminal. On macOS use MuJoCo's `mjpython` for `--view`; on Windows use `python`.
+
+```sh
+mjpython sim/live_pose.py real_data/lab-01/runs/pose/pose_stream.csv \
+  --calibration joint_calibration.yaml --view --follow --camera top
+```
+
+Omit `--follow` to replay. With `--capture-name LF_low`, the tool appends the latest complete 12-joint snapshot to `reference_poses.csv`. Use `--export-calibration` with your input YAML to merge observed min/max ticks. Unapproved soft limits are saved as null.
+
+Manual teaching is opt-in. Support body and limb, start the collector with `--allow-manual-teach`, enter `release 16`, then type `SUPPORTED 16` at the confirmation prompt. Wait for `teach done` and observe torque `0` before touching the joint. Move gently within the known safe envelope. Record a stationary snapshot for each reference. Put the joint back within 30 ticks of the release position, support it, and use `lock 16` with the same confirmation. The firmware checks the live position, writes and verifies a matching goal, sets low speed, and then reenables torque for that joint. If reads or the range guard fail, torque state needs manual inspection and no gait can start. Use the physical switch if control is uncertain. The viewer itself opens only local CSVs and sends no commands.
 
 ## Goal
 Visualize the actual 12-joint pose in real time on a PC, record neutral ticks and joint directions, identify conservative assembled mechanical operating ranges and capture reference poses for system identification. This is analogous to ROBOTIS RoboPlus Manager's joint monitoring, extended to the entire hexapod.
@@ -39,4 +59,4 @@ Suggested entry point: sim/live_pose.py (name provisional). Python + pyserial + 
 - Store source photo/video and metadata. Missing/unapproved values are null, never guessed. Keep raw vs mapped data separate.
 
 ## Acceptance
-Synthetic serial replay and stale/dropped-packet tests; joint sign/offset/unit tests; all 12 mappings checked against existing XML and firmware; snapshot recording and YAML roundtrip; viewer does not move hardware by default; manual mode requires explicit support/torque confirmation; no EEPROM writes; existing v16/E2 unaffected. Actual hardware functionality, safe ranges and frame rate require lab verification. Integrate with LAB_DATA_PROTOCOL.md before lab visit.
+Synthetic serial replay, stale and incomplete snapshot tests, all 12 MJCF mappings, sign/offset and YAML roundtrip, and the mock-I/O release/lock guard are covered. The live graphical window and hardware workflow require a lab check. Manual teach changes volatile torque, goal and speed registers only. Preserve the original v16 and E2 files.

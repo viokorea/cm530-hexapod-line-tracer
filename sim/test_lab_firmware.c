@@ -17,6 +17,7 @@ enum { TIM2, USART3, USART_FLAG_RXNE, RCC_APB1Periph_TIM2, GPIOB, GPIO_Pin_12, E
 #define RESET 0
 #define LEG_COUNT 6U
 #define WALK_SPEED 420U
+#define TURN_SPEED 35U
 #define WALK_KNEE_LIFT 42U
 #define WALK_LIFT_WAIT_MS 70U
 #define WALK_SWEEP_SETTLE_MS 25U
@@ -33,8 +34,8 @@ static u32 ticks, abort_at, clock_running;
 static int abort_seen, stance_ready, lab_home_busy, home_saved, track_search_steps, track_corner_steps;
 static word IR_4, IR_1, gait_speed, home_positions[12];
 static int current_hip_offsets[6];
-static int writes, pose_count, last_pose;
-static word servo_position, angle_high;
+static int writes, pose_count, last_pose, torque_writes;
+static word servo_position, angle_high, torque_state, goal_position;
 static const char *received;
 
 static word TIM_GetCounter(int timer) { (void)timer; return (word)(ticks += clock_running); }
@@ -55,12 +56,17 @@ static int dxl_read_register_once(byte id,byte reg,byte count,word *value) {
     if (reg==P_PRESENT_POSITION_L) *value=servo_position;
     else if (reg==P_CW_ANGLE_LIMIT_L) *value=200;
     else if (reg==P_CCW_ANGLE_LIMIT_L) *value=angle_high;
-    else if (reg==P_TORQUE_ENABLE) *value=1;
+    else if (reg==P_TORQUE_ENABLE) *value=torque_state;
+    else if (reg==P_GOAL_POSITION_L) *value=goal_position;
     else *value=300;
     return 1;
 }
 static int dxl_read_register(byte id,byte reg,byte n,word *dest) { return dxl_read_register_once(id,reg,n,dest); }
-static void dxl_write_word(byte id,byte reg,word value) { (void)id; assert(reg==P_GOAL_POSITION_L); ++writes; servo_position=value; }
+static void dxl_write_word(byte id,byte reg,word value) {
+    (void)id; assert(reg==P_GOAL_POSITION_L); ++writes; goal_position=value;
+    if (torque_state) servo_position=value;
+}
+static void dxl_write_byte(byte id,byte reg,byte value) { (void)id; assert(reg==P_TORQUE_ENABLE); ++torque_writes; torque_state=value; }
 static int set_joint_speed(const Joint *joint,word speed) { (void)joint; (void)speed; return 1; }
 static word hip_target(byte index) { return (word)(512+current_hip_offsets[index]); }
 static word knee_target(byte i,int t,int l) { return (word)(512-(legs[i].tripod==t?l:0)); }
@@ -74,7 +80,8 @@ static int initialize_stance(const word *goals) { (void)goals; return 1; }
 static void reset_fixture(void) {
     ticks=0; abort_at=UINT32_MAX; abort_seen=0; received=""; clock_running=0;
     lab_ms=0; lab_clock_previous=0; lab_submillisecond=0; lab_job=LAB_IDLE;
-    writes=0; pose_count=0; last_pose=-2; servo_position=512; angle_high=800;
+    writes=0; torque_writes=0; pose_count=0; last_pose=-2; servo_position=512; angle_high=800;
+    lab_released_id=0; torque_state=1; goal_position=512;
     stance_ready=1; gait_speed=WALK_SPEED;
 }
 
@@ -99,6 +106,21 @@ int main(void) {
     reset_fixture(); clock_running=1; received="gait 30 30 1 0";
     lab_command();
     assert(pose_count==0);
+
+    reset_fixture();
+    lab_monitor(2,100);
+    assert(writes==0 && torque_writes==0 && pose_count==0);
+    lab_teach(16,0);
+    assert(lab_released_id==16 && torque_state==0 && writes==0 && torque_writes==1);
+    lab_teach(12,0);
+    assert(lab_released_id==16 && torque_writes==1);
+    assert(lab_key('o') && !stance_ready);
+    servo_position=543;
+    lab_teach(16,1);
+    assert(torque_state==0 && writes==0);
+    servo_position=525;
+    lab_teach(16,1);
+    assert(lab_released_id==0 && torque_state==1 && goal_position==525 && writes==1 && !stance_ready);
 
     puts("lab firmware mock-IO smoke passed");
     return 0;

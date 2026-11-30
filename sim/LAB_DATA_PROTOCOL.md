@@ -20,6 +20,7 @@ On Windows use the local COM number, virtual-environment Python and literal hash
 |---|---|
 | `?`, `i`, `p` | Show commands, read IR in port order I/IV, or print saved home and joint directions |
 | `home` | Move to saved neutral pose. Support the robot and wait for `home done` |
+| `monitor 100 100` | Read-only encoder/torque snapshots and configured limits. `monitor 1 100` takes one stationary snapshot |
 | `sync 1`, `sync 2` | Three visible AUX flashes before and after the same video run. Use each ID once per collector run |
 | `ir 100 20` | 100 raw pairs, nominal 20ms interval. Start a new run with `--sensor`, `--offset-mm`, `--height-mm`, `--surface` each time |
 | `servo 16 15 300` | One supported LF hip step and return, 15 ticks at speed setting 300. Repeat with negative delta when safe |

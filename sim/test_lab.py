@@ -5,11 +5,14 @@ import tempfile
 import unittest
 
 import cv2
+import mujoco
 import numpy as np
+import yaml
 
 from fit_servo import fit, synthetic
 from lab_collect import Capture, encode_command
 from lab_video import analyze, tag_points
+from live_pose import MODEL, RAD_PER_TICK, STALE_NS, PoseState, angle, calibration, capture_pose, frames_for_capture
 
 
 class CollectorTests(unittest.TestCase):
@@ -63,8 +66,43 @@ class CollectorTests(unittest.TestCase):
     def test_motion_protocol_needs_explicit_line(self):
         self.assertEqual(encode_command("servo 16 -15 300", "lab-cal"), b"!servo 16 -15 300\n")
         self.assertEqual(encode_command("q", "lab-cal"), b"q")
+        self.assertEqual(encode_command("monitor 100 100", "lab-cal"), b"!monitor 100 100\n")
         with self.assertRaises(ValueError):
             encode_command("g", "lab-cal")
+        with self.assertRaises(ValueError):
+            encode_command("release 16 5300", "lab-cal")
+
+
+class PoseTests(unittest.TestCase):
+    def test_monitor_snapshot_roundtrip_missing_sample_and_mapped_pose(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            capture = Capture(root, {"run_id": "r1"})
+            entries = calibration(None)
+            capture.handle(b"@L,0,50,R,7,0\n", 2)
+            for index, joint in enumerate(entries, start=1):
+                capture.handle(f"@L,{index},{50+index},M,0,{joint},550,1,1,0\n".encode(), index * 2)
+            capture.handle(b"@L,13,200,R,7,1\n", 27)
+            capture.close()
+            with (root / "pose_stream.csv").open(newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(len(frames_for_capture(rows)), 12)
+            self.assertEqual(rows[0]["monitor_index"], "1")
+            with self.assertRaises(ValueError):
+                frames_for_capture(rows[:-1])
+            output = root / "reference_poses.csv"
+            capture_pose(rows, output, "neutral", "fixture")
+            self.assertEqual(len(output.read_text().splitlines()), 13)
+            entries[16].update(sign=-1, neutral_ticks=500, q_ref_rad=0.1)
+            path = root / "joint_calibration.yaml"
+            path.write_text(yaml.safe_dump({"joints": list(entries.values())}), encoding="utf-8")
+            state = PoseState(mujoco.MjModel.from_xml_path(str(MODEL)), calibration(path))
+            for row in rows:
+                state.update(row)
+            state.project(40)
+            self.assertAlmostEqual(angle(entries[16], 550), 0.1 - 50 * RAD_PER_TICK)
+            self.assertAlmostEqual(state.data.qpos[state.addresses[16]], 0.1 - 50 * RAD_PER_TICK)
+            self.assertIn("stale", state.table(STALE_NS + 41))
 
 
 class VideoTests(unittest.TestCase):
