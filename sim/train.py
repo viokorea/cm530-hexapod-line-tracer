@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import nullcontext
+from dataclasses import dataclass
 import json
 from pathlib import Path
 import time
@@ -19,10 +20,22 @@ HIP_SIGN = np.array([-1, -1, -1, 1, 1, 1])
 TICK = np.deg2rad(300 / 1023)
 STRIDE_TICKS = 30
 LIFT_TICKS = 42
-TARGET_RATE = 420 * 0.111 * 2 * np.pi / 60
+RADIANS_PER_SECOND_PER_SPEED_UNIT = 0.111 * 2 * np.pi / 60
+TARGET_RATE = 420 * RADIANS_PER_SECOND_PER_SPEED_UNIT
 TRACK_HALF_WIDTH = 0.0175
 SENSOR_EDGE_WIDTH = 0.012
 EPISODE_CYCLES = 24
+
+
+@dataclass(frozen=True)
+class Gait:
+    stride: int = STRIDE_TICKS
+    lift: int = LIFT_TICKS
+    motor_speed: int = 420
+    lift_wait: float = 0.070
+    land_wait: float = 0.070
+    sweep_settle: float = 0.025
+    sweep_per_tick: float = 0.0016
 
 
 class TrackEnv(gym.Env):
@@ -98,20 +111,25 @@ class TrackEnv(gym.Env):
             self.viewer.sync()
             time.sleep(duration)
 
-    def _half_cycle(self, tripod, stride):
+    def _half_cycle(self, tripod, stride, gait=Gait(), sweep=None, sample_wait=0.056):
         targets = np.zeros(12)
         lifting = TRIPODS == tripod
         targets[::2] = HIP_SIGN * self.hip_ticks * TICK
-        targets[1::2] = -lifting.astype(float) * LIFT_TICKS * TICK
-        self._advance(targets, 0.070)
+        targets[1::2] = -lifting.astype(float) * gait.lift * TICK
+        self._advance(targets, gait.lift_wait)
 
         new_hip_ticks = np.where(lifting, stride, -stride)
         travel_ticks = np.max(np.abs(new_hip_ticks - self.hip_ticks))
         self.hip_ticks = new_hip_ticks
         targets[::2] = HIP_SIGN * self.hip_ticks * TICK
-        self._advance(targets, 0.025 + 0.0016 * travel_ticks)
+        sweep_wait = gait.sweep_settle + gait.sweep_per_tick * travel_ticks
+        if sweep is None:
+            self._advance(targets, sweep_wait)
+        else:
+            sweep(targets, sweep_wait)
         targets[1::2] = 0
-        self._advance(targets, 0.070 + 0.056)
+        self._advance(targets, gait.land_wait + sample_wait)
+        return targets
 
     def step(self, action):
         before = self.data.qpos[0]
