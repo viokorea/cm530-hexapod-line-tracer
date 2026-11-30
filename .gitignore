@@ -1,0 +1,8 @@
+/dist/
+/logs/
+__pycache__/
+*.bin
+*.elf
+*.o
+*.log
+*.zip
