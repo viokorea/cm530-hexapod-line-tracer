@@ -139,3 +139,7 @@ MuJoCo 3.17.0에서 기본 코스 6개와 시드 8개로 제어기별 48회씩 �
 - [Lab Data Protocol](LAB_DATA_PROTOCOL.md): AprilTag 영상·제어 명령 동기화, 관절별 응답, IR 및 트랙 측정, 별도 calibration firmware 요구사항과 데이터 형식.
 
 위 문서는 제안 및 실행 계획이며 구현 완료 또는 실물 검증 결과가 아닙니다. 기존 E0~E8 결과는 [STUDY.md](STUDY.md)를 기준으로 합니다.
+
+### 실시간 자세 및 관절 캘리브레이션 계획
+
+[Live Pose Viewer & Joint Range Calibration](POSE_VIEWER.md): AX-12A 현재 위치 기반 3D 자세 표시, 안전한 수동 자세 기록, 관절별 중립각·방향·가동범위 캘리브레이션. 구현 및 실물 검증 전의 설계 문서입니다.
