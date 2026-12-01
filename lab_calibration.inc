@@ -23,6 +23,15 @@ static word lab_clock_previous, lab_count, lab_halfstep;
 static byte lab_job, lab_aborted, lab_timeout, lab_submillisecond;
 static byte lab_released_id;
 static word lab_release_position;
+#ifdef CM530_LAB02
+static word lab_dropped;
+static byte lab02_detail, lab02_phase, lab02_reason, lab02_halfstep_limit;
+
+static int lab02_motion(void)
+{
+    return lab_job == LAB_TRACK || lab02_fixed;
+}
+#endif
 
 static u32 lab_now(void)
 {
@@ -47,6 +56,9 @@ static void lab_init(void)
     TIM_TimeBaseInit(TIM2, &timer);
     TIM_Cmd(TIM2, ENABLE);
     GPIO_ResetBits(GPIOB, LAB_SYNC_PIN);
+#ifdef CM530_LAB02
+    TX("CM530 LAB02 BOOT\r\n");
+#endif
 }
 
 static int lab_interrupt(void)
@@ -98,6 +110,10 @@ static void lab_row(u32 timestamp, byte type, byte length, int a, int b, int c, 
     if (lab_job == LAB_GAIT || lab_job == LAB_TRACK) {
         if (lab_count < LAB_CAPACITY)
             lab_buffer[lab_count++] = row;
+#ifdef CM530_LAB02
+        else if (lab_dropped < 32767U)
+            ++lab_dropped;
+#endif
     } else {
         lab_emit(&row);
     }
@@ -106,6 +122,11 @@ static void lab_row(u32 timestamp, byte type, byte length, int a, int b, int c, 
 static void lab_start(byte job, u32 limit)
 {
     lab_count = 0U;
+#ifdef CM530_LAB02
+    lab_dropped = 0U;
+    lab02_reason = 0U;
+    lab02_phase = 0U;
+#endif
     lab_halfstep = 0U;
     lab_aborted = lab_timeout = 0U;
     lab_job = job;
@@ -124,6 +145,12 @@ static void lab_end(byte result)
     lab_deadline = 0U;
     for (index = 0U; index < lab_count; ++index)
         lab_emit(&lab_buffer[index]);
+#ifdef CM530_LAB02
+    if (job == LAB_GAIT || job == LAB_TRACK) {
+        lab_row(finished, 'O', 3U, lab_count, lab_dropped, LAB_CAPACITY, 0, 0, 0);
+        if (lab_dropped && result == LAB_DONE) result = LAB_FAULT;
+    }
+#endif
     lab_count = 0U;
     lab_row(finished, 'R', 2U, job, result, 0, 0, 0, 0);
 }
@@ -266,6 +293,9 @@ static void lab_servo(byte id, int delta, word speed)
         if (sample == 20 || sample == 48) {
             goal = sample == 20 ? target : initial;
             dxl_write_word(id, P_GOAL_POSITION_L, (word)goal);
+#ifdef CM530_LAB02
+            begin = lab_now();
+#endif
             lab_row(begin, 'C', 5U, 0, 3, id, goal, speed, 0);
         }
         valid = lab_position(id, &position);
@@ -299,12 +329,127 @@ static void lab_track_sample(word left, word right)
 
 static void lab_track_event(byte stage, byte edge, int left, int right)
 {
+#ifdef CM530_LAB02
+    if (!lab02_motion()) return;
+    lab02_phase = stage;
+    if (lab02_fixed && stage == 0U && edge) IR_Read();
+#else
     if (lab_job != LAB_TRACK) return;
+#endif
     lab_row(lab_now(), 'P', 4U, lab_halfstep, stage, edge, track_search_steps ? 2 : track_corner_steps ? 3 : 1, 0, 0);
     if (stage == 0U && edge)
         lab_row(lab_now(), 'A', 3U, lab_halfstep, left, right, 0, 0, 0);
     if (stage == 2U && !edge) ++lab_halfstep;
 }
+
+#ifdef CM530_LAB02
+static void lab02_motion_fault(int reason)
+{
+    if (!lab02_motion() || lab02_reason) return;
+    lab02_reason = (byte)reason;
+    lab_row(lab_now(), 'E', 3U, lab_halfstep, lab02_phase, reason, 0, 0, 0);
+}
+
+static int lab02_room(void)
+{
+    if (!lab02_motion()) return 1;
+    if (lab_halfstep >= lab02_halfstep_limit) return 0;
+    /* Reserve a full halfstep including gate retries and the landing command. */
+    if (lab_count <= LAB_CAPACITY - 200U) return 1;
+    lab02_motion_fault(4);
+    return 0;
+}
+
+static void lab02_sent(int tripod, int lift)
+{
+    byte i;
+    u32 sent;
+    if (!lab02_motion()) return;
+    sent = lab_now();
+    for (i = 0U; i < LEG_COUNT; ++i) {
+        lab_row(sent, 'C', 5U, lab_halfstep, lab02_phase, legs[i].hip.id, hip_target(i), gait_speed, 0);
+        lab_row(sent, 'C', 5U, lab_halfstep, lab02_phase, legs[i].knee.id, knee_target(i, tripod, lift), gait_speed, 0);
+    }
+}
+
+static int lab02_gate_read(byte id, word goal, byte attempt, word *actual)
+{
+    int valid;
+    if (!lab02_motion()) return dxl_read_register(id, P_PRESENT_POSITION_L, 2U, actual);
+    if (lab_interrupt()) return 0;
+    if (lab02_detail) {
+        byte state[7];
+        u32 start = lab_now();
+        int status = dxl_read_bytes_once(id, P_PRESENT_POSITION_L, 7U, state);
+        u32 finish = lab_now();
+        valid = status > 0;
+        if (valid) *actual = (word)(state[0] | ((word)state[1] << 8));
+        lab_row(finish, 'D', 6U, id, valid ? *actual : -1, valid ? state[2] | ((word)state[3] << 8) : -1,
+                valid ? state[4] | ((word)state[5] << 8) : -1, valid ? state[6] : -1, finish - start);
+        if (!valid && status == 0 && !lab_interrupt())
+            valid = dxl_read_register(id, P_PRESENT_POSITION_L, 2U, actual);
+    } else {
+        valid = dxl_read_register(id, P_PRESENT_POSITION_L, 2U, actual);
+    }
+    {
+        u32 finish = lab_now();
+        int error = valid ? (int)*actual - goal : 0;
+        lab_row(finish, 'J', 5U, lab_halfstep, lab02_phase, id, valid ? *actual : -1, valid, 0);
+        lab_row(finish, 'Q', 6U, lab_halfstep, lab02_phase, attempt + 1U, id, error,
+                valid ? (abs(error) <= WALK_JOINT_TOLERANCE ? 1 : 0) : -1);
+    }
+    return valid && !lab_interrupt();
+}
+
+static void lab02_raw_ir(word left, word right)
+{
+    if (!lab02_motion()) return;
+    if (left > 4095U || right > 4095U) lab02_motion_fault(5);
+    lab_row(lab_now(), 'U', 2U, left <= 4095U ? left : -1, right <= 4095U ? right : -1, 0, 0, 0, 0);
+}
+
+static int lab02_validate_limits(int left, int right, int follow)
+{
+    byte i;
+    if (!stance_ready) return 0;
+    for (i = 0U; i < LEG_COUNT; ++i) {
+        word low, high;
+        int travel = follow ? TRACK_CORNER_TRAVEL : abs(i < 3U ? left : right);
+        int hip = legs[i].hip.neutral;
+        int knee = legs[i].knee.neutral;
+        int lifted = knee + legs[i].knee.direction * WALK_KNEE_LIFT;
+        if (lab_interrupt() || !lab_joint_limits(legs[i].hip.id, &low, &high) ||
+            hip - travel < low || hip + travel > high ||
+            !lab_joint_limits(legs[i].knee.id, &low, &high) ||
+            knee < low || knee > high || lifted < low || lifted > high)
+            return 0;
+    }
+    return 1;
+}
+
+static void lab02_run(int left, int right, word cycles, int detail, int follow)
+{
+    word cycle;
+    lab_start(follow ? LAB_TRACK : LAB_GAIT, 12000U);
+    lab02_fixed = !follow;
+    lab02_detail = (byte)detail;
+    lab02_halfstep_limit = (byte)(2U * cycles);
+    track_stop = 0;
+    if (!lab02_validate_limits(left, right, follow)) {
+        lab02_motion_fault(6);
+        lab02_fixed = 0;
+        lab_end(LAB_FAULT);
+        return;
+    }
+    if (follow) run_track();
+    else {
+        for (cycle = 0U; cycle < cycles && stance_ready && !track_stop && !lab_interrupt(); ++cycle)
+            step_once(left, right);
+    }
+    lab02_fixed = 0;
+    lab_end(stance_ready && !lab02_reason ? LAB_DONE : LAB_FAULT);
+}
+#else
 
 static int lab_phase(byte phase, int lifted, int lift_amount, u32 wait, int detail)
 {
@@ -388,6 +533,8 @@ static void lab_gait(int left, int right, word cycles, int detail)
     }
     lab_end(result);
 }
+
+#endif /* CM530_LAB02 */
 
 static void lab_sync(word identifier)
 {
@@ -489,12 +636,23 @@ static void lab_command(void)
     else if (!lab_released_id && strcmp(line, "servo") == 0 && count == 3 && values[0] > 0 && values[0] <= 16 &&
              values[1] && abs(values[1]) <= 30 && values[2] >= 100 && values[2] <= 420)
         lab_servo((byte)values[0], values[1], (word)values[2]);
+#ifdef CM530_LAB02
+    else if (!lab_released_id && strcmp(line, "fixed") == 0 && count == 4 &&
+             abs(values[0]) <= 45 && abs(values[1]) <= 45 && (values[0] || values[1]) &&
+             values[2] >= 1 && values[2] <= 5 && (values[3] == 0 || values[3] == 1))
+        lab02_run(values[0], values[1], (word)values[2], values[3], 0);
+    else if (!lab_released_id && strcmp(line, "follow") == 0 && count == 2 &&
+             values[0] >= 1 && values[0] <= 5 && (values[1] == 0 || values[1] == 1))
+        lab02_run(0, 0, (word)values[0], values[1], 1);
+#else
     else if (!lab_released_id && strcmp(line, "gait") == 0 && count == 4 && abs(values[0]) <= 45 && abs(values[1]) <= 45 &&
              (values[0] || values[1]) && values[2] >= 1 && values[2] <= 5 && (values[3] == 0 || values[3] == 1))
         lab_gait(values[0], values[1], (word)values[2], values[3]);
+#endif
     else if (count == 2 && values[0] > 0 && values[0] <= 16 && values[1] == 5300 &&
              (strcmp(line, "release") == 0 || strcmp(line, "lock") == 0))
         lab_teach((byte)values[0], strcmp(line, "lock") == 0);
+#ifndef CM530_LAB02
     else if (!lab_released_id && strcmp(line, "track") == 0 && count == 1 && values[0] >= 1 && values[0] <= 25) {
         lab_start(LAB_TRACK, (u32)values[0] * 1000U);
         if (stance_ready) {
@@ -502,6 +660,7 @@ static void lab_command(void)
             lab_end(stance_ready ? LAB_DONE : LAB_FAULT);
         } else lab_end(LAB_FAULT);
     }
+#endif
 #endif
     else goto invalid;
     return;
@@ -535,7 +694,11 @@ static int lab_key(byte key)
         lab_end(ready ? LAB_DONE : LAB_FAULT);
     } else if (key == '?') {
         print_menu();
+#ifdef CM530_LAB02
+        TX("Lab-02 | !fixed L R cycles detail | !follow cycles detail | !servo ID delta speed | !monitor N ms | !sync ID; q aborts\r\n");
+#else
         TX("!ir N ms | !servo ID delta speed | !gait L R cycles detail | !track sec | !sync ID; q aborts\r\n");
+#endif
         TX("!monitor snapshots ms reads pose. Support the robot before using manual teach.\r\n");
         TX("v: wait 10 s, flash, supported LF hip step, flash; q aborts\r\n");
         TX("R: supported RF hip step | K: supported LF knee step\r\n");

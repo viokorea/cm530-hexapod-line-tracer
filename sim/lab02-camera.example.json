@@ -1,0 +1,10 @@
+{
+  "image_size": null,
+  "camera_matrix": null,
+  "distortion": null,
+  "ground_reference_image": "calibrated-overhead-ground.jpg",
+  "led_windows": [
+    {"event_id": 1, "video_start_s": null, "video_end_s": null, "roi": null},
+    {"event_id": 2, "video_start_s": null, "video_end_s": null, "roi": null}
+  ]
+}

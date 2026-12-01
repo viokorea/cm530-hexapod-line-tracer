@@ -114,8 +114,10 @@ def build(sdk: Path, winarm: Path, output: Path, profile: str) -> None:
             if profile == "v16-autostart":
                 defines += b"#define CM530_V16_AUTOSTART 1\n"
             main_source.write_bytes(defines + source.read_bytes())
-        elif profile in ("lab-cal", "lab-readonly"):
+        elif profile in ("lab-cal", "lab-readonly", "lab02"):
             defines = b"#define CM530_LAB_CAL 1\n"
+            if profile == "lab02":
+                defines += b"#define CM530_LAB02 1\n"
             if profile == "lab-readonly":
                 defines += b"#define CM530_LAB_READONLY 1\n"
             main_source.write_bytes(defines + source.read_bytes())
@@ -144,7 +146,7 @@ def main() -> None:
     parser.add_argument("--winarm", type=Path, help="Use an existing extracted WinARM directory")
     parser.add_argument("--cache", type=Path, default=Path(".deps"), help="Download cache directory")
     parser.add_argument("--output", type=Path, default=Path("dist"), help="Directory for the two output files")
-    parser.add_argument("--profile", choices=("v16", "v16-sweep", "v16-autostart", "e2-cma", "lab-cal", "lab-readonly"), default="v16",
+    parser.add_argument("--profile", choices=("v16", "v16-sweep", "v16-autostart", "e2-cma", "lab-cal", "lab-readonly", "lab02"), default="v16",
                         help="Select baseline, v16 sweep retry, fixed E2 gait, or a lab profile")
     args = parser.parse_args()
     if os.name != "nt":

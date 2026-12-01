@@ -17,6 +17,19 @@ enum { TIM2, USART3, USART_FLAG_RXNE, RCC_APB1Periph_TIM2, GPIOB, GPIO_Pin_12, E
 #define RESET 0
 #define LEG_COUNT 6U
 #define WALK_SPEED 420U
+#ifdef CM530_LAB02
+#define TRACK_CORNER_TRAVEL 56
+#define WALK_JOINT_TOLERANCE 10
+static int lab02_fixed, track_stop;
+static void step_once(int left, int right);
+static int dxl_read_bytes_once(byte id, byte reg, byte count, byte *data) {
+    byte sample[] = {0, 2, 10, 0, 20, 4, 118};
+    unsigned i;
+    assert(id == 16 && reg == P_PRESENT_POSITION_L && count == 7);
+    for (i=0; i<count; ++i) data[i]=sample[i];
+    return 1;
+}
+#endif
 #define TURN_SPEED 35U
 #define WALK_KNEE_LIFT 42U
 #define WALK_LIFT_WAIT_MS 70U
@@ -80,6 +93,19 @@ static int initialize_stance(const word *goals) { (void)goals; return 1; }
 
 #include "../lab_calibration.inc"
 
+#ifdef CM530_LAB02
+static void step_once(int left, int right) {
+    word actual;
+    if (!lab02_room()) { track_stop=1; return; }
+    lab_track_event(0, 1, left, right);
+    lab02_sent(0, WALK_KNEE_LIFT);
+    assert(!lab02_detail || lab02_gate_read(16, 512, 0, &actual));
+    if (!lab_wait(70)) stance_ready=0;
+    send_foot_targets(-1, 0);
+    lab_track_event(2, 0, left, right);
+}
+#endif
+
 static void reset_fixture(void) {
     ticks=0; abort_at=UINT32_MAX; abort_seen=0; received=""; clock_running=0;
     lab_ms=0; lab_clock_previous=0; lab_submillisecond=0; lab_job=LAB_IDLE;
@@ -108,10 +134,28 @@ int main(void) {
     for (unsigned key=0; key<256; ++key)
         if (key!='!' && key!='i' && key!='p') assert(lab_key((byte)key));
 #else
+#ifdef CM530_LAB02
+    reset_fixture(); received="fixed 30 30 1 1\n";
+    lab_command();
+    assert(pose_count==1 && last_pose==-1 && lab_job==LAB_IDLE && !lab_dropped);
+    reset_fixture(); angle_high=520; received="fixed 30 30 1 0\n";
+    lab_command();
+    assert(pose_count==0 && lab02_reason==6);
+    reset_fixture(); abort_at=30;
+    lab02_run(30,30,1,0,0);
+    assert(abort_seen && lab_aborted && pose_count==1 && last_pose==-1);
+    reset_fixture();
+    lab_start(LAB_GAIT, 0);
+    lab02_fixed=1; lab02_halfstep_limit=10;
+    while (lab_count<LAB_CAPACITY) lab_row(lab_now(),'P',4,0,0,0,0,0,0);
+    assert(!lab02_room() && lab02_reason==4 && lab_dropped==1);
+    lab02_fixed=0; lab_end(LAB_FAULT);
+#else
     reset_fixture(); abort_at=30;
     lab_gait(30,30,1,0);
     assert(abort_seen && lab_aborted && pose_count==2 && last_pose==-1 && !stance_ready);
     assert(ticks<=34);
+#endif
 
     reset_fixture(); abort_at=900;
     lab_servo(16,15,300);

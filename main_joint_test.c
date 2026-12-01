@@ -237,6 +237,16 @@ static int lab_interrupt(void);
 static void lab_track_event(byte stage, byte edge, int left, int right);
 static void lab_track_sample(word left, word right);
 static int lab_home_busy;
+#ifdef CM530_LAB02
+void TxDByte_PC(byte);
+static int lab02_fixed;
+static int lab02_motion(void);
+static void lab02_sent(int tripod, int lift);
+static int lab02_gate_read(byte id, word goal, byte attempt, word *actual);
+static int lab02_room(void);
+static void lab02_motion_fault(int reason);
+static void lab02_raw_ir(word left, word right);
+#endif
 #endif
 static word track_motion_I[TRACK_SAMPLES];
 static word track_motion_IV[TRACK_SAMPLES];
@@ -351,6 +361,8 @@ static void print_menu(void)
     TX("\r\nCM530 lab-readonly protocol 1\r\n");
     TX("m snapshot | !monitor snapshots ms | !ir N ms | !sync ID; q stops capture\r\n");
     return;
+#elif defined(CM530_LAB02)
+    TX("CM530 lab02 protocol 1+\r\n");
 #elif defined(CM530_LAB_CAL)
     TX("\r\nCM530 lab-cal protocol 1\r\n");
 #elif defined(CM530_E2_CMA)
@@ -456,7 +468,11 @@ static void delay_with_ir(u32 milliseconds, const char *phase, int in_motion)
         }
 #endif
 #ifdef CM530_LAB_CAL
-        if (track_active && lab_interrupt()) {
+        if ((track_active
+#ifdef CM530_LAB02
+             || lab02_fixed
+#endif
+            ) && lab_interrupt()) {
             track_stop = 1;
             return;
         }
@@ -464,6 +480,9 @@ static void delay_with_ir(u32 milliseconds, const char *phase, int in_motion)
         if (in_motion && (ir_logging || track_active) &&
 #ifdef CM530_LAB_CAL
             !track_active &&
+#ifdef CM530_LAB02
+            !lab02_fixed &&
+#endif
 #endif
             USART_GetFlagStatus(USART3, USART_FLAG_RXNE) != RESET) {
             byte key = (byte)USART_ReceiveData(USART3);
@@ -472,7 +491,11 @@ static void delay_with_ir(u32 milliseconds, const char *phase, int in_motion)
             else
                 (void)ir_capture_key(key);
         }
-        if (track_active && slice > TRACK_SAMPLE_GAP_MS)
+        if ((track_active
+#ifdef CM530_LAB02
+             || lab02_fixed
+#endif
+            ) && slice > TRACK_SAMPLE_GAP_MS)
             slice = TRACK_SAMPLE_GAP_MS;
         if (ir_logging) {
             if (ir_until_sample == 0U) {
@@ -718,21 +741,36 @@ void dxl_write_word(byte id, byte address, word value)
     dxl_send(id, address, 2U, value);
 }
 
+#ifdef CM530_LAB02
+static int dxl_read_bytes_once(byte id, byte address, byte count, byte *data)
+#else
 static int dxl_read_register_once(byte id, byte address, byte count, word *value)
+#endif
 {
+#ifdef CM530_LAB02
+    byte packet[13];
+#else
     byte packet[8];
+#endif
     byte size = (byte)(count + 6U);
     byte received = 0U;
     byte sum = 0U;
     byte i;
     u16 polls;
 
+#ifdef CM530_LAB02
+    if (count == 0U || count > 7U || (lab02_motion() && lab_interrupt())) return 0;
+#endif
     dxl_begin_packet(id, 4U, 0x02U);
     dxl_tx(address);
     dxl_tx(count);
     dxl_end_packet((byte)(id + 4U + 0x02U + address + count));
 
     for (polls = 0U; polls < 5000U && received < size; ++polls) {
+#ifdef CM530_LAB02
+        /* Latch q but drain this packet before recovery to keep the bus aligned. */
+        if ((polls & 31U) == 0U) (void)lab_interrupt();
+#endif
         if (USART_GetFlagStatus(USART1, USART_FLAG_RXNE) != RESET)
             packet[received++] = (byte)USART_ReceiveData(USART1);
         else
@@ -750,9 +788,25 @@ static int dxl_read_register_once(byte id, byte address, byte count, word *value
     if (packet[4] != 0U)
         return -(int)packet[4];
 
+#ifdef CM530_LAB02
+    for (i = 0U; i < count; ++i) data[i] = packet[5U + i];
+    return 1;
+}
+
+static int dxl_read_register_once(byte id, byte address, byte count, word *value)
+{
+    byte data[2];
+    int result;
+    if (count == 0U || count > 2U) return 0;
+    result = dxl_read_bytes_once(id, address, count, data);
+    if (result <= 0) return result;
+    *value = data[0];
+    if (count == 2U) *value |= (word)((word)data[1] << 8);
+#else
     *value = packet[5];
     if (count == 2U)
         *value |= (word)((word)packet[6] << 8);
+#endif
     return 1;
 }
 
@@ -765,7 +819,11 @@ static int dxl_read_register(byte id, byte address, byte count, word *value)
         result = dxl_read_register_once(id, address, count, value);
         if (result > 0)
             return 1;
-        if (result < 0)
+        if (result < 0
+#ifdef CM530_LAB02
+            || (lab02_motion() && lab_interrupt())
+#endif
+        )
             break;
         if (attempt < 2U)
             mDelay(2U);
@@ -944,6 +1002,9 @@ static void send_foot_targets(int lifted_tripod, int lift_amount)
         }
     }
     dxl_end_packet(sum);
+#ifdef CM530_LAB02
+    lab02_sent(lifted_tripod, lift_amount);
+#endif
     mDelay(3U);
 }
 
@@ -1376,9 +1437,17 @@ static int check_fast_pair(const Joint *left_joint, word left_goal, word *left_a
         int right_error;
         if (track_active && track_stop)
             return 0;
+#ifdef CM530_LAB02
+        if (!lab02_gate_read(left_joint->id, left_goal, attempt, left_actual) ||
+            !lab02_gate_read(right_joint->id, right_goal, attempt, right_actual)) {
+            lab02_motion_fault(2);
+            return 0;
+        }
+#else
         if (!dxl_read_register(left_joint->id, P_PRESENT_POSITION_L, 2U, left_actual) ||
             !dxl_read_register(right_joint->id, P_PRESENT_POSITION_L, 2U, right_actual))
             return 0;
+#endif
         left_error = (int)*left_actual - left_goal;
         right_error = (int)*right_actual - right_goal;
         if (left_error >= -WALK_JOINT_TOLERANCE && left_error <= WALK_JOINT_TOLERANCE &&
@@ -1393,6 +1462,9 @@ static int check_fast_pair(const Joint *left_joint, word left_goal, word *left_a
             delay_with_ir(WALK_POSITION_RECHECK_MS, phase, 1);
     }
 
+#ifdef CM530_LAB02
+    lab02_motion_fault(1);
+#endif
     TX("FAST gait lag ");
     TX(phase);
     TX(" L actual/goal=");
@@ -1426,7 +1498,11 @@ static void step_once(int left_travel, int right_travel)
     };
     byte tripod;
     byte index;
-    int walking = track_active || left_travel == right_travel;
+    int walking = track_active || left_travel == right_travel
+#ifdef CM530_LAB02
+                  || lab02_fixed
+#endif
+                  ;
     word speed = walking ? WALK_SPEED : TURN_SPEED;
     int lift_amount = walking ? WALK_KNEE_LIFT : KNEE_LIFT;
     u32 lift_wait = walking ? WALK_LIFT_WAIT_MS : LIFT_WAIT_MS;
@@ -1475,8 +1551,18 @@ static void step_once(int left_travel, int right_travel)
         int lift_ok = 1;
         int feedback_ok = 0;
 
-        if (track_active && !track_pick_stride(&left_travel, &right_travel))
+#ifdef CM530_LAB02
+        if (!lab02_room()) {
+            track_stop = 1;
             break;
+        }
+#endif
+        if (track_active && !track_pick_stride(&left_travel, &right_travel)) {
+#ifdef CM530_LAB02
+            lab02_motion_fault(3);
+#endif
+            break;
+        }
 #ifdef CM530_LAB_CAL
         if (lab_interrupt()) {
             track_stop = 1;
@@ -1489,13 +1575,21 @@ static void step_once(int left_travel, int right_travel)
 #endif
         send_foot_targets(tripod, lift_amount);
         delay_with_ir(lift_wait, phases[tripod][0], 1);
-        if (walking && (!track_active || !track_stop))
+        if (walking && (!track_active || !track_stop)
+#ifdef CM530_LAB02
+            && !(lab02_fixed && lab_interrupt())
+#endif
+        )
             lift_ok = check_fast_knees(tripod, tripod, lift_amount, phases[tripod][0]);
 #ifdef CM530_LAB_CAL
         lab_track_event(0U, 0U, left_travel, right_travel);
 #endif
 
-        if (lift_ok && (!track_active || !track_stop)) {
+        if (lift_ok && (!track_active || !track_stop)
+#ifdef CM530_LAB02
+            && !(lab02_fixed && lab_interrupt())
+#endif
+        ) {
             u32 max_travel = 0U;
             u32 sweep_wait = SWEEP_WAIT_MS;
             for (index = 0U; index < LEG_COUNT; ++index) {
@@ -1524,7 +1618,11 @@ static void step_once(int left_travel, int right_travel)
             delay_with_ir(sweep_wait, phases[tripod][1], 1);
             track_watch_motion = 0;
         }
-        if (lift_ok && (!track_active || !track_stop)) {
+        if (lift_ok && (!track_active || !track_stop)
+#ifdef CM530_LAB02
+            && !(lab02_fixed && lab_interrupt())
+#endif
+        ) {
             if (walking)
                 feedback_ok = check_fast_pair(&legs[0].hip, hip_target(0U), &left_hip,
                                               &legs[5].hip, hip_target(5U), &right_hip,
@@ -1539,7 +1637,11 @@ static void step_once(int left_travel, int right_travel)
 #endif
         send_foot_targets(-1, 0);
         delay_with_ir(land_wait, phases[tripod][2], 1);
-        if (walking && feedback_ok && (!track_active || !track_stop))
+        if (walking && feedback_ok && (!track_active || !track_stop)
+#ifdef CM530_LAB02
+            && !(lab02_fixed && lab_interrupt())
+#endif
+        )
             feedback_ok = check_fast_knees(tripod, -1, lift_amount, phases[tripod][2]);
 #ifdef CM530_LAB_CAL
         lab_track_event(2U, 0U, left_travel, right_travel);
@@ -1554,6 +1656,9 @@ static void step_once(int left_travel, int right_travel)
             return;
         }
 
+#ifdef CM530_LAB02
+        if (lab02_motion()) continue;
+#endif
         if (walking) {
             TX("FAST hip actual/goal LF=");
             TXD(left_hip);
@@ -1679,6 +1784,9 @@ IR_1 = IR_Sample(ADC1, GPIOA, PIN_SIG_MOT1P, PIN_SIG_MOT1M);
 IR_4 = IR_Sample(ADC2, GPIOC, PIN_SIG_MOT4P, PIN_SIG_MOT4M);
 #ifdef CM530_LAB_CAL
 if (track_active && (IR_1 > 4095U || IR_4 > 4095U)) track_stop = 1;
+#ifdef CM530_LAB02
+lab02_raw_ir(IR_4, IR_1);
+#endif
 #endif
 }
 /* 0 at center, about +/-1000 for a full black-white swing. */

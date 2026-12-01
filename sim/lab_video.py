@@ -107,7 +107,9 @@ def fit_clock(windows, led_data, sync_csv, fps):
     if not 900 < rate < 1100 or max(error) > max(50, 2000 / fps):
         raise ValueError("unsafe clock fit; inspect video timing and AUX windows")
     return dict(mcu_ms_per_video_s=float(rate), offset_ms=float(intercept), max_edge_error_ms=float(max(error)),
-                matched_edges=len(source), boot_index=int(next(iter(boots))))
+                matched_edges=len(source), boot_index=int(next(iter(boots))),
+                rms_edge_error_ms=float(np.sqrt(np.mean(error ** 2))),
+                interpolation_window_s=[float(source[0]), float(source[-1])])
 
 
 def phase_deltas(rows, clock, phase_csv, output):

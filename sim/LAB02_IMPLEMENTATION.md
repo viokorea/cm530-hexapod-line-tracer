@@ -2,6 +2,8 @@
 
 2026-12-02. **Implementation specification for Codex, not an implementation or hardware validation report.** Follow [LAB02_MOCAP_PROTOCOL.md](LAB02_MOCAP_PROTOCOL.md) for field acquisition, [RESEARCH_METHOD.md](RESEARCH_METHOD.md) for research gates and [PHYSICS_STUDY.md](PHYSICS_STUDY.md) for S0–S3 candidate models. Preserve v16, E2, Lab-01 and all prior results. Work on the research branch.
 
+Implemented commands, current verification and outstanding hardware checks are recorded in [LAB02_FIELD_MANUAL.md](LAB02_FIELD_MANUAL.md).
+
 ## Goal and architecture
 
 Build a measurement firmware + host capture + multi-tag vision + reconstruction + simulation replay + system identification pipeline. After a video and a run's telemetry are available, one documented host command should produce synchronized data, skeletal overlays, diagnostic plots and a machine-readable real/sim comparison. The camera is external instrumentation, not a competition-policy input.

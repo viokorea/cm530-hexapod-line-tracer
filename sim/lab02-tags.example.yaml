@@ -1,0 +1,18 @@
+family: tag36h11
+# Replace null with the measured black-border length in metres.
+# Ground corners use detector order TL/TR/BR/BL relative to the upright printed tag.
+# tag_from_body maps chassis origin and axes into the body tag frame, using metres.
+# For a verified thigh mounting, normal_in_body_tag can be [0, 0, 1] if parallel to the
+# body tag. Leave null if unknown; unresolved planar poses are flagged ambiguous.
+tags:
+  0: {link: body, nominal_black_size_m: 0.050, actual_black_size_m: null, tag_from_body: null}
+  1: {link: ground, nominal_black_size_m: 0.080, actual_black_size_m: null, ground_corners_xy_m: null}
+  2: {link: ground, nominal_black_size_m: 0.080, actual_black_size_m: null, ground_corners_xy_m: null}
+  3: {link: ground, nominal_black_size_m: 0.080, actual_black_size_m: null, ground_corners_xy_m: null}
+  4: {link: ground, nominal_black_size_m: 0.080, actual_black_size_m: null, ground_corners_xy_m: null}
+  5: {link: LF_thigh, hip_id: 16, knee_id: 6, normal_in_body_tag: null, nominal_black_size_m: 0.015, actual_black_size_m: null}
+  6: {link: LM_thigh, hip_id: 12, knee_id: 1, normal_in_body_tag: null, nominal_black_size_m: 0.015, actual_black_size_m: null}
+  7: {link: LR_thigh, hip_id: 5, knee_id: 9, normal_in_body_tag: null, nominal_black_size_m: 0.015, actual_black_size_m: null}
+  8: {link: RR_thigh, hip_id: 4, knee_id: 14, normal_in_body_tag: null, nominal_black_size_m: 0.015, actual_black_size_m: null}
+  9: {link: RM_thigh, hip_id: 11, knee_id: 10, normal_in_body_tag: null, nominal_black_size_m: 0.015, actual_black_size_m: null}
+  10: {link: RF_thigh, hip_id: 2, knee_id: 3, normal_in_body_tag: null, nominal_black_size_m: 0.015, actual_black_size_m: null}

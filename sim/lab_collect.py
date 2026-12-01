@@ -17,6 +17,12 @@ JOINTS = {16: "LF_hip", 6: "LF_knee", 12: "LM_hip", 1: "LM_knee", 5: "LR_hip", 9
           4: "RR_hip", 14: "RR_knee", 11: "RM_hip", 10: "RM_knee", 2: "RF_hip", 3: "RF_knee"}
 PREFIX = ("time_ms", "seq", "boot_index", "host_monotonic_ns")
 RECORDS = {
+    "D": ("ax_diagnostics", ("joint_id", "present_ticks", "present_speed_raw", "present_load_raw",
+                             "voltage_decivolt", "read_duration_ms")),
+    "Q": ("gate_events", ("halfstep", "phase", "attempt", "joint_id", "error_ticks", "within_tolerance")),
+    "O": ("buffer_events", ("rows_used", "rows_dropped", "capacity")),
+    "E": ("motion_faults", ("halfstep", "phase", "reason")),
+    "U": ("ir_raw", ("left_adc", "right_adc")),
     "I": ("ir", ("left_adc", "right_adc")),
     "S": ("servo_response", ("joint_id", "goal_ticks", "present_ticks", "speed", "valid")),
     "C": ("commands", ("halfstep", "phase", "joint_id", "goal_ticks", "speed")),
@@ -61,6 +67,7 @@ class Capture:
                           resets=0, initial_seq=None, serial_bytes=0, buffered_tail_bytes=0, host_ir_samples=0)
         self.last = None
         self.boot = 0
+        self.seen_boot_marker = False
         self.ir_index = 0
         self.goals = {}
         self.job_start_ms = None
@@ -85,6 +92,10 @@ class Capture:
             self.stats["buffered_tail_bytes"] += len(raw)
             return
         if not raw.startswith(b"@L,"):
+            if raw.strip() == b"CM530 LAB02 BOOT":
+                if self.last is not None or self.seen_boot_marker:
+                    self.new_boot()
+                self.seen_boot_marker = True
             text = raw.decode("utf-8", errors="replace").strip()
             ir = re.fullmatch(r"IR I=(\d+) IV=(\d+)", text)
             if ir:
@@ -109,6 +120,8 @@ class Capture:
                 raise ValueError("bad job status")
             if (kind in ("C", "J") and fields[2] not in JOINTS) or (kind == "S" and fields[0] not in JOINTS):
                 raise ValueError("unknown joint ID")
+            if (kind == "D" and fields[0] not in JOINTS) or (kind == "Q" and fields[3] not in JOINTS):
+                raise ValueError("unknown diagnostic joint ID")
             if (kind in ("L", "T") and fields[0] not in JOINTS) or (kind == "M" and fields[1] not in JOINTS):
                 raise ValueError("unknown monitor joint ID")
         except (ValueError, UnicodeDecodeError):
@@ -119,11 +132,8 @@ class Capture:
         else:
             previous_seq, previous_time = self.last
             gap = (seq - previous_seq) & 0xFFFFFFFF
-            if seq < previous_seq and mcu < previous_time and gap >= 0x80000000:
-                self.boot += 1
-                self.stats["resets"] += 1
-                self.goals.clear()
-                self.job_start_ms = None
+            if seq == 0 and previous_time - mcu > 200 and gap >= 0x80000000:
+                self.new_boot()
             elif not 0 < gap < 0x80000000:
                 self.stats["duplicate_or_out_of_order"] += 1
                 return
@@ -159,6 +169,12 @@ class Capture:
             joint, goal, present, speed, valid = fields
             fields[2] = present if valid else ""
             extras = (JOINTS[joint], self.goals.get((joint, goal)))
+        elif kind == "D":
+            fields[1:5] = [value if value >= 0 else "" for value in fields[1:5]]
+        elif kind == "Q" and fields[-1] == -1:
+            fields[-2] = ""
+        elif kind == "U":
+            fields = [value if value >= 0 else "" for value in fields]
         elif kind == "J" and not fields[-1]:
             fields[-2] = ""
         elif kind == "L" and not fields[-1]:
@@ -176,6 +192,13 @@ class Capture:
                 for stream in self.streams:
                     stream.flush()
 
+    def new_boot(self):
+        self.boot += 1
+        self.stats["resets"] += 1
+        self.last = None
+        self.goals.clear()
+        self.job_start_ms = None
+
     def close(self):
         self.raw.close()
         for stream in self.streams:
@@ -188,13 +211,13 @@ class Capture:
 def encode_command(text, profile):
     if text == "home":
         text = "o"
-    if (text in ("m", "I") and profile in ("lab-cal", "lab-readonly")) or (
-            text in ("v", "R", "K") and profile == "lab-cal"):
+    if (text in ("m", "I") and profile in ("lab-cal", "lab-readonly", "lab02")) or (
+            text in ("v", "R", "K") and profile in ("lab-cal", "lab02")):
         return text.encode("ascii")
     if text in ("?", "q", "i", "p") or (text == "o" and profile != "lab-readonly") or (
             profile in ("v16", "e2-cma") and text in ("g", "s", "x", "w", "t", "r")):
         return text.encode("ascii")
-    verbs = {"lab-cal": "ir|servo|gait|track|sync|monitor", "lab-readonly": "ir|sync|monitor"}.get(profile)
+    verbs = {"lab-cal": "ir|servo|gait|track|sync|monitor", "lab02": "ir|servo|fixed|follow|sync|monitor", "lab-readonly": "ir|sync|monitor"}.get(profile)
     if verbs and re.fullmatch(rf"(?:{verbs})(?: [-+]?\d{{1,5}}){{1,4}}", text):
         return f"!{text}\n".encode("ascii")
     raise ValueError("Use home, i, q, p, ?, mark TEXT or a command from the lab cheat sheet")
@@ -257,7 +280,7 @@ def live_capture(capture, port_name, profile, manual_teach=False):
                         teach = re.fullmatch(r"(release|lock) (\d{1,2})", text)
                         if teach:
                             joint = int(teach[2])
-                            if not manual_teach or profile != "lab-cal" or joint not in JOINTS:
+                            if not manual_teach or profile not in ("lab-cal", "lab02") or joint not in JOINTS:
                                 raise ValueError("Manual teach requires --allow-manual-teach and a known joint ID")
                             if input(f"Support body and limb. Type SUPPORTED {joint} to confirm: ").strip() != f"SUPPORTED {joint}":
                                 continue
@@ -277,7 +300,7 @@ def live_capture(capture, port_name, profile, manual_teach=False):
                 capture.host.writerow((time.monotonic_ns(), "send", "q (collector exit)"))
                 port.write(b"q")
                 # A full lab motion buffer takes several seconds to drain at 57600 8N1.
-                time.sleep(7 if profile == "lab-cal" else 0.3)
+                time.sleep(10 if profile == "lab02" else 7 if profile == "lab-cal" else 0.3)
             except (OSError, serial.SerialException, KeyboardInterrupt):
                 pass
             finally:
@@ -295,7 +318,7 @@ def main():
     parser.add_argument("--root", type=Path, default=Path("real_data"))
     parser.add_argument("--session", required=True)
     parser.add_argument("--run", required=True)
-    parser.add_argument("--profile", choices=("lab-cal", "lab-readonly", "v16", "e2-cma"), default="lab-cal")
+    parser.add_argument("--profile", choices=("lab-cal", "lab-readonly", "lab02", "v16", "e2-cma"), default="lab-cal")
     parser.add_argument("--firmware-commit", required=True)
     parser.add_argument("--robot-id", default="cm530")
     parser.add_argument("--battery-v", type=float)
@@ -304,6 +327,8 @@ def main():
     parser.add_argument("--offset-mm", type=float)
     parser.add_argument("--height-mm", type=float)
     parser.add_argument("--video", default="overhead.mp4")
+    parser.add_argument("--role", choices=("calibration", "development", "validation", "reference"))
+    parser.add_argument("--condition", choices=("home", "supported", "fixed", "pivot-left", "pivot-right", "follow", "ir"))
     parser.add_argument("--notes", default="")
     parser.add_argument("--allow-manual-teach", action="store_true")
     args = parser.parse_args()
@@ -318,7 +343,7 @@ def main():
         path.mkdir(parents=True, exist_ok=False)
     except FileExistsError:
         parser.error(f"run already exists: {path}")
-    metadata = dict(session_id=args.session, run_id=args.run, firmware_profile=args.profile,
+    metadata = dict(session_id=args.session, run_id=args.run, role=args.role, condition=args.condition, firmware_profile=args.profile,
                     firmware_commit=args.firmware_commit, robot_id=args.robot_id, battery_v=args.battery_v,
                     surface=args.surface, sensor=args.sensor, offset_mm=args.offset_mm, height_mm=args.height_mm, video=args.video,
                     host_monotonic_clock="time.monotonic_ns reception; not MCU sample time", baud=BAUD,
