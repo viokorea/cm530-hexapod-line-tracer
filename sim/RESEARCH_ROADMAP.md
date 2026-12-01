@@ -5,6 +5,21 @@ Goal: minimize real-world completion time while maintaining reliability with the
 ## Baseline
 Preserve main/v16, E0–E8 and checkpoints. See [STUDY.md](STUDY.md) for measured simulation results. E0 audit: 17/24, 71.57 s; E2+E4: 22/24, 47.53 s (success-conditioned median). E4 seed sensitivity and the motor-disturbance result remain limitations. These are not hardware results. E2 firmware is available as a separate build; validate it before deploying learned policies.
 
+## 지금부터의 순서
+
+2026-12-01 기준으로 HOME 형상 초안, OpenCV 골격, v9/v10 간섭 검사, v16 실물 영상 비교와 두 시드 PPO 파일럿을 완료했다. CAD v10은 앞뒤 다리 방향을 상부 사진에 맞췄으며, 다리 방향을 바꾼 뒤에도 v16의 151개 샘플 자세에서 1mm³를 넘는 형상 겹침이 없었다. 실물 직선 영상은 약 14–32mm/s였고 v10의 개방루프 직진은 74mm/s였다. 비교 조건이 다르며 현재 모델의 시간과 속도를 실물 성능으로 환산하기 어렵다. 수집 상태와 실험 수치는 [Lab-01 점검](LAB01_E17.md)과 [OpenCV·학습 결과](LAB01_OPENCV.md)에 있다.
+
+| 우선순위 | 다음에 할 작업 | 확인할 결과 |
+|---|---|---|
+| 1. 동역학 보정 | v16 명령과 반걸음 경계, 목표·실제 엔코더 값, AUX 동기 영상으로 짧은 직진·좌우 피벗을 기록한다. 같은 명령을 v10에서 재생한다. 서보 지연·추종과 발 미끄러짐을 가능한 한 별개로 보정한다. | 분리해 둔 반복에서 반걸음 이동량, 회전량, 소요시간과 접지·미끄러짐 추세가 개선되는지 비교한다. |
+| 2. IR 모델과 기존 제어기 | 렌즈 중심 간격과 높이를 확인하고 라인 양쪽 경계의 ADC를 잰다. v16과 PD를 먼저 비교하고, 직선 위빙·90° 코너·이탈 후 복귀를 분석한다. | 같은 출발 조건에서 좌우 반전 수, 반걸음 횟수, 이탈·복귀 성공률을 보고한다. |
+| 3. 빠른 보행 탐색 | 실제 반걸음의 센서·통신·대기 시간을 프로파일링한다. CMA-ES에서 보폭·발 들기·속도·단계 대기를 탐색한다. 좌우 비대칭은 반복 측정에서 같은 편향이 나올 때 탐색한다. | 같은 E0와 비교해서 완주율, 시간, 접지 상태와 최대 관절 오차를 기록한다. |
+| 4. 학습 정책 재비교 | 보정한 환경에서 E0·E2·E4와 필요시 E2+E4를 여러 시드로 재평가한다. v10의 E4는 11/12와 12/12였고, E2는 이 파일럿에서 12/12였다. | 미사용 코스에서 실패를 포함한 완주 성능을 비교한다. 실물에서는 CM-530이 v16으로 동작하는 동안 새 출력을 로그로 비교한 뒤 같은 조건에서 반복 시험한다. |
+
+**별도 탐색**은 IR 이력 기반 정책, Teacher–Student 또는 asymmetric actor-critic, CPG와 FSM-free 정책이다. GPU 병렬화는 동역학과 관측의 CPU/GPU 일치가 확인된 뒤 학습 처리량을 비교한다. VLA와 외부 연산 추론은 센서와 대회 제약이 바뀌는 장기 실험이다.
+
+
+
 ## Experiments
 IDs are provisional; reconcile with the branch before implementation.
 

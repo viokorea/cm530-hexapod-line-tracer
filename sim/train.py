@@ -43,8 +43,8 @@ class TrackEnv(gym.Env):
 
     metadata = {"render_modes": ["human"]}
 
-    def __init__(self, render_mode=None):
-        self.model = mujoco.MjModel.from_xml_path(str(MODEL))
+    def __init__(self, render_mode=None, *, model_path=MODEL):
+        self.model = mujoco.MjModel.from_xml_path(str(model_path))
         self.data = mujoco.MjData(self.model)
         self.render_mode = render_mode
         self.viewer = None

@@ -12,17 +12,20 @@ import numpy as np
 
 from controller import DARK, SAMPLE_COUNT, SAMPLE_GAP, WHITE, LineController, SweepHint, filtered_darkness
 from track import Track, courses
-from train import Gait, HIP_SIGN, LEG_NAMES, SENSOR_EDGE_WIDTH, TICK, TRACK_HALF_WIDTH, TRIPODS, TrackEnv
+from train import Gait, HIP_SIGN, LEG_NAMES, MODEL, SENSOR_EDGE_WIDTH, TICK, TRACK_HALF_WIDTH, TRIPODS, TrackEnv
 
 
 FINISH_HALF_WIDTH = 0.08
 
 
 class Trial:
-    def __init__(self, track, gait, seed, derivative_gain=0, *, cpg=False, contact_metrics=False):
+    def __init__(self, track, gait, seed, derivative_gain=0, *, cpg=False, contact_metrics=False,
+                 model_path=MODEL, white=WHITE, dark=DARK):
         self.track = track
         self.gait = gait
-        self.env = TrackEnv()
+        self.env = TrackEnv(model_path=model_path)
+        self.white = white
+        self.dark = dark
         self.env.reset(seed=seed)
         self.env.target_rate *= gait.motor_speed / Gait().motor_speed
         self.start_time = self.env.data.time
@@ -55,7 +58,7 @@ class Trial:
         distance = self.track.darkness_distance(self.env.data.site_xpos[self.env.ir_ids, :2])
         darkness = np.clip((TRACK_HALF_WIDTH + SENSOR_EDGE_WIDTH - distance) / (2 * SENSOR_EDGE_WIDTH)
                            + self.env.sensor_bias, 0, 1)
-        return np.rint(WHITE - darkness * (WHITE - DARK)).astype(int)
+        return np.rint(self.white - darkness * (self.white - self.dark)).astype(int)
 
     def sample_landed(self):
         start = self.elapsed
@@ -64,7 +67,7 @@ class Trial:
             for _ in range(SAMPLE_COUNT):
                 self.env._advance(self.landed_target, SAMPLE_GAP)
                 samples.append(self.adc())
-            readings = filtered_darkness(samples)
+            readings = filtered_darkness(samples, self.white, self.dark)
             if max(readings) >= self.controller.line_minimum:
                 break
         self.phase_seconds["ir"] += self.elapsed - start
@@ -80,7 +83,7 @@ class Trial:
             nonlocal sweep_end
             sweep_start = self.elapsed
             self.phase_seconds["lift"] += sweep_start - start
-            watch = SweepHint() if min(travel) > 0 else None
+            watch = SweepHint(self.white, self.dark) if min(travel) > 0 else None
             # Follow the firmware's 8 ms polling slices, quantized to MuJoCo ticks.
             steps = max(1, round(duration / self.env.step_time))
             chunk = round(SAMPLE_GAP / self.env.step_time)
@@ -121,7 +124,7 @@ class Trial:
         duration = gait.lift_wait + gait.land_wait + gait.sweep_settle + gait.sweep_per_tick * max(abs(final - initial))
         samples = max(1, round(duration / SAMPLE_GAP))
         target = np.zeros(12)
-        watch = SweepHint()
+        watch = SweepHint(self.white, self.dark)
         for phase in np.linspace(0, np.pi, samples + 1)[1:]:
             fraction = 0.5 * (1 - np.cos(phase))
             target[::2] = HIP_SIGN * TICK * (initial + fraction * (final - initial))

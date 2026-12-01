@@ -10,14 +10,14 @@ WHITE = np.array([454, 466])
 DARK = np.array([267, 247])
 
 
-def filtered_darkness(samples):
+def filtered_darkness(samples, white=WHITE, dark=DARK):
     samples = np.asarray(samples)
     center = np.median(samples, axis=0)
     deviation = np.abs(samples - center)
     accepted = deviation <= np.maximum(12, 3 * np.median(deviation, axis=0))
     count = accepted.sum(axis=0)
     adc = ((samples * accepted).sum(axis=0) + count // 2) // count
-    return np.clip(100 * (WHITE - adc) // (WHITE - DARK), 0, 100)
+    return np.clip(100 * (white - adc) // (white - dark), 0, 100)
 
 
 def side(left, right, dark_floor, light_ceiling):
@@ -29,7 +29,9 @@ def side(left, right, dark_floor, light_ceiling):
 
 
 class SweepHint:
-    def __init__(self):
+    def __init__(self, white=WHITE, dark=DARK):
+        self.white = white
+        self.dark = dark
         self.samples = []
         self.candidate = 0
         self.agreement = 0
@@ -40,7 +42,7 @@ class SweepHint:
         if len(self.samples) < SAMPLE_COUNT:
             return
         recent = self.samples[-SAMPLE_COUNT:]
-        candidate = side(*filtered_darkness(recent), 68, 28)
+        candidate = side(*filtered_darkness(recent, self.white, self.dark), 68, 28)
         if candidate != self.candidate:
             self.candidate = candidate
             self.agreement = 1
