@@ -1,0 +1,17 @@
+{
+    "cm530-v10.xml":  {
+                          "workspace_path":  "dist/sim/e17/cad-v10-seed42/cm530_lab01.xml",
+                          "sha256":  "639d9b4096e7ef9182b52db4dfb34b5277020f9f3940c12093aafe30ad40b659",
+                          "bytes":  6946
+                      },
+    "e2-prior-optimization.json":  {
+                                       "workspace_path":  "dist/sim/optimization-validated.json",
+                                       "sha256":  "9dc231ec0af85412a35a135d1e6ca42c5e555aabe8874ac49c624f1daac16691",
+                                       "bytes":  269027
+                                   },
+    "e4-v10-seed43.zip":  {
+                              "workspace_path":  "dist/sim/e17/cad-v10-seed43/e4-lab01.zip",
+                              "sha256":  "90850a188480472e1f40110de1b7e3891ec484d25df9059dfa9076e0ebc5fc72",
+                              "bytes":  68893
+                          }
+}

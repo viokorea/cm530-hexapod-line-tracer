@@ -111,12 +111,16 @@ class TrackEnv(gym.Env):
             self.viewer.sync()
             time.sleep(duration)
 
-    def _half_cycle(self, tripod, stride, gait=Gait(), sweep=None, sample_wait=0.056):
+    def _half_cycle(self, tripod, stride, gait=Gait(), sweep=None, sample_wait=0.056, phase_check=None):
         targets = np.zeros(12)
         lifting = TRIPODS == tripod
         targets[::2] = HIP_SIGN * self.hip_ticks * TICK
         targets[1::2] = -lifting.astype(float) * gait.lift * TICK
         self._advance(targets, gait.lift_wait)
+        if phase_check and not phase_check("lift", tripod, targets):
+            targets[1::2] = 0
+            self._advance(targets, gait.land_wait + sample_wait)
+            return targets
 
         new_hip_ticks = np.where(lifting, stride, -stride)
         travel_ticks = np.max(np.abs(new_hip_ticks - self.hip_ticks))
@@ -127,8 +131,11 @@ class TrackEnv(gym.Env):
             self._advance(targets, sweep_wait)
         else:
             sweep(targets, sweep_wait)
+        tracked = phase_check is None or phase_check("sweep", tripod, targets)
         targets[1::2] = 0
         self._advance(targets, gait.land_wait + sample_wait)
+        if phase_check and tracked:
+            phase_check("land", tripod, targets)
         return targets
 
     def step(self, action):

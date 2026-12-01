@@ -22,8 +22,8 @@ CASES = [(name, seed, mirrored) for name in courses() for seed, mirrored in ((13
 
 
 class StressTrial(Trial):
-    def __init__(self, track, gait, seed, *, cpg=False, scenario):
-        super().__init__(track, gait, seed, cpg=cpg)
+    def __init__(self, track, gait, seed, *, cpg=False, scenario, **trial_options):
+        super().__init__(track, gait, seed, cpg=cpg, **trial_options)
         self.scenario = scenario
         self.rng = np.random.default_rng(seed + 10_000)
         self.offset_sign = 1 if seed % 2 else -1

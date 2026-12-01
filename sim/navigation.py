@@ -11,7 +11,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.policies import ActorCriticPolicy
 from torch import nn
 
-from benchmark import summarize
+from benchmark import Trial, summarize
 from learning import AUDIT_CASES, AUDIT_SCALE, PolicyEnv, policy_cases
 from optimize import HOLDOUT_CASES, HOLDOUT_SCALE
 
@@ -22,9 +22,9 @@ PRIVILEGED = 10
 
 
 class NavigationEnv(PolicyEnv):
-    def __init__(self, privileged=False, phase_profile=None):
+    def __init__(self, privileged=False, phase_profile=None, *, trial_factory=Trial):
         if phase_profile is None:
-            super().__init__(FRAMES, False)
+            super().__init__(FRAMES, False, trial_factory=trial_factory)
         else:
             from asymmetric_gait import PhaseTrial
 

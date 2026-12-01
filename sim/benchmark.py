@@ -20,10 +20,12 @@ FINISH_HALF_WIDTH = 0.08
 
 class Trial:
     def __init__(self, track, gait, seed, derivative_gain=0, *, cpg=False, contact_metrics=False,
-                 model_path=MODEL, white=WHITE, dark=DARK):
+                 model_path=MODEL, white=WHITE, dark=DARK, env_factory=TrackEnv,
+                 preserve_recovery_travel=False):
+        self.preserve_recovery_travel = preserve_recovery_travel
         self.track = track
         self.gait = gait
-        self.env = TrackEnv(model_path=model_path)
+        self.env = env_factory(model_path=model_path)
         self.white = white
         self.dark = dark
         self.env.reset(seed=seed)
@@ -163,7 +165,8 @@ class Trial:
             base = (travel[0] + travel[1]) // 2 + stride_delta
             correction = np.clip((travel[0] - travel[1]) // 2 + residual, -18, 18)
             travel = tuple(int(np.clip(value, 4, 56)) for value in (base + correction, base - correction))
-            self.controller.last_travel = travel
+            if not self.preserve_recovery_travel:
+                self.controller.last_travel = travel
             if time_scale != 1:
                 gait = replace(gait, lift_wait=gait.lift_wait * time_scale, land_wait=gait.land_wait * time_scale,
                                sweep_settle=gait.sweep_settle * time_scale, sweep_per_tick=gait.sweep_per_tick * time_scale)

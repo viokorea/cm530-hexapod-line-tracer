@@ -30,7 +30,7 @@ Preserve main/v16, E0–E8 and checkpoints. See [STUDY.md](STUDY.md) for measure
 
 **별도 탐색**은 IR 이력 기반 정책, Teacher–Student 또는 asymmetric actor-critic, CPG와 FSM-free 정책이다. GPU 병렬화는 동역학과 관측의 CPU/GPU 일치가 확인된 뒤 학습 처리량을 비교한다. VLA와 외부 연산 추론은 센서와 대회 제약이 바뀌는 장기 실험이다.
 
-
+See [the offline robustness study](OFFLINE_ROBUST_STUDY.md) for the v10 domain ranges, 10-tick phase checks, recovery protection, and multi-seed CMA-ES/PPO comparisons prepared before the next hardware session.
 
 ## Experiments
 IDs are provisional; reconcile with the branch before implementation.
