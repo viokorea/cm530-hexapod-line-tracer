@@ -2,6 +2,10 @@
 
 Purpose: obtain synchronized real data for system identification, IR calibration and asymmetric gait learning without adding onboard sensors. The P0 tooling builds and passes synthetic tests. Robot, camera, and stop behavior still need a supported bench check. See [RESEARCH_ROADMAP.md](RESEARCH_ROADMAP.md).
 
+## Lab-02 priority (2026-12-03 planned)
+
+Use [LAB02_MOCAP_PROTOCOL.md](LAB02_MOCAP_PROTOCOL.md) for the next session: synchronized body + six hip-link tags, encoder/phase logs, contact characterization, and matched open/closed-loop runs. The existing commands below remain the reference for supported features; the new multi-tag pipeline is a preparation task, not a completed implementation.
+
 ## Start here
 
 Use `CM530-lab-readonly-upload.bin` for the first connection. Its firmware accepts encoder monitoring, IR capture and AUX sync. For supported manual teaching or bounded motor tests, flash `CM530-lab-cal-upload.bin` and select `--profile lab-cal`. Both images and the v16/E2 recovery and comparison files are in `File Transfer/project1/lab-p0`. Use `#`, `L`, `Ctrl+A` then `Ctrl+S`, and `GO` to flash. Exit picocom with `Ctrl+A` then `Ctrl+X` before starting the collector. [Upload procedure](../README.md#macos-전송과-주행) · [Handoff](../HANDOFF.md)
