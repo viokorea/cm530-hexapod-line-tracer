@@ -35,6 +35,9 @@ static int abort_seen, stance_ready, lab_home_busy, home_saved, track_search_ste
 static word IR_4, IR_1, gait_speed, home_positions[12];
 static int current_hip_offsets[6];
 static int writes, pose_count, last_pose, torque_writes;
+static byte last_goal_id;
+static unsigned monitor_rows, sync_rows, ir_rows;
+static int ir_fault;
 static word servo_position, angle_high, torque_state, goal_position;
 static const char *received;
 
@@ -49,8 +52,8 @@ static void GPIO_ResetBits(int a,int b) { (void)a; (void)b; }
 static int USART_GetFlagStatus(int a,int b) { (void)a; (void)b; return *received || (!abort_seen && ticks>=abort_at); }
 static byte USART_ReceiveData(int port) { (void)port; if (*received) return (byte)*received++; abort_seen=1; return 'q'; }
 static void uDelay(u32 us) { ticks += us/500; }
-static void TxDByte_PC(byte type) { (void)type; }
-static void IR_Read(void) { IR_4=400; IR_1=401; }
+static void TxDByte_PC(byte type) { if (type == 'M') ++monitor_rows; if (type == 'Y') ++sync_rows; if (type == 'I') ++ir_rows; }
+static void IR_Read(void) { IR_4=400; IR_1=ir_fault ? 65535 : 401; }
 static int dxl_read_register_once(byte id,byte reg,byte count,word *value) {
     (void)id; (void)count;
     if (reg==P_PRESENT_POSITION_L) *value=servo_position;
@@ -63,7 +66,7 @@ static int dxl_read_register_once(byte id,byte reg,byte count,word *value) {
 }
 static int dxl_read_register(byte id,byte reg,byte n,word *dest) { return dxl_read_register_once(id,reg,n,dest); }
 static void dxl_write_word(byte id,byte reg,word value) {
-    (void)id; assert(reg==P_GOAL_POSITION_L); ++writes; goal_position=value;
+    assert(reg==P_GOAL_POSITION_L); ++writes; goal_position=value; last_goal_id=id;
     if (torque_state) servo_position=value;
 }
 static void dxl_write_byte(byte id,byte reg,byte value) { (void)id; assert(reg==P_TORQUE_ENABLE); ++torque_writes; torque_state=value; }
@@ -81,6 +84,8 @@ static void reset_fixture(void) {
     ticks=0; abort_at=UINT32_MAX; abort_seen=0; received=""; clock_running=0;
     lab_ms=0; lab_clock_previous=0; lab_submillisecond=0; lab_job=LAB_IDLE;
     writes=0; torque_writes=0; pose_count=0; last_pose=-2; servo_position=512; angle_high=800;
+    last_goal_id=0;
+    monitor_rows=sync_rows=ir_rows=0; ir_fault=0;
     lab_released_id=0; torque_state=1; goal_position=512;
     stance_ready=1; gait_speed=WALK_SPEED;
 }
@@ -98,6 +103,7 @@ int main(void) {
         reset_fixture(); received=commands[index];
         lab_command();
         assert(writes==0 && torque_writes==0 && pose_count==0);
+        assert(monitor_rows==(index==5 ? 12U : 0U));
     }
     for (unsigned key=0; key<256; ++key)
         if (key!='!' && key!='i' && key!='p') assert(lab_key((byte)key));
@@ -122,6 +128,7 @@ int main(void) {
     reset_fixture();
     lab_monitor(2,100);
     assert(writes==0 && torque_writes==0 && pose_count==0);
+    assert(monitor_rows==24U);
     lab_teach(16,0);
     assert(lab_released_id==16 && torque_state==0 && writes==0 && torque_writes==1);
     lab_teach(12,0);
@@ -133,7 +140,25 @@ int main(void) {
     servo_position=525;
     lab_teach(16,1);
     assert(lab_released_id==0 && torque_state==1 && goal_position==525 && writes==1 && !stance_ready);
+
+    reset_fixture();
+    assert(lab_key('v') && sync_rows==12U && writes==2 && servo_position==512);
+    assert(ticks>=20000U);
+
+    reset_fixture(); abort_at=100;
+    assert(lab_key('v') && abort_seen && sync_rows==0 && writes==0);
+
+    reset_fixture();
+    assert(lab_key('R') && writes==2 && last_goal_id==2 && servo_position==512);
+    reset_fixture();
+    assert(lab_key('K') && writes==2 && last_goal_id==6 && servo_position==512);
 #endif
+    reset_fixture();
+    assert(lab_key('m') && monitor_rows==12U && writes==0 && torque_writes==0);
+    reset_fixture();
+    assert(lab_key('I') && ir_rows==100U && writes==0 && torque_writes==0);
+    reset_fixture(); ir_fault=1;
+    assert(lab_key('I') && ir_rows==0U && lab_job==LAB_IDLE && writes==0);
 
     puts("lab firmware mock-IO smoke passed");
     return 0;

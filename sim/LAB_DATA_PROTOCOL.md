@@ -9,7 +9,7 @@ Use `CM530-lab-readonly-upload.bin` for the first connection. Its firmware accep
 ```sh
 python3 -m venv lab-venv
 . lab-venv/bin/activate
-python -m pip install -r sim/lab-requirements.txt
+python -m pip install pyserial==3.5
 python sim/lab_collect.py --port /dev/cu.usbserial-AL00RFXJ \
   --profile lab-readonly --session lab-01 --run readonly-check \
   --firmware-commit "$(awk '/^Commit / {print $2; exit}' FIRMWARE.txt)"
@@ -20,12 +20,14 @@ On Windows, replace `COM3` with the local port.
 ```powershell
 python -m venv lab-venv
 $py = '.\lab-venv\Scripts\python.exe'
-& $py -m pip install -r sim/lab-requirements.txt
+& $py -m pip install pyserial==3.5
 $fw = ((Get-Content FIRMWARE.txt -TotalCount 1) -split ' ')[1]
 & $py sim/lab_collect.py --port COM3 --profile lab-readonly --session lab-01 --run readonly-check --firmware-commit $fw
 ```
 
 Start a fresh collector run ID for each IR point, servo condition or video run. Keep the original `.mp4` and copy it into the same run folder after recording.
+
+Install `sim/lab-requirements.txt` in a separate analysis environment when you need the pose viewer or video analyzer. The serial collector uses PySerial alone.
 
 | At the `lab>` prompt | Expected action |
 |---|---|
@@ -35,6 +37,7 @@ Start a fresh collector run ID for each IR point, servo condition or video run. 
 | `sync 1`, `sync 2` | Three visible AUX flashes before and after the same video run. Use each ID once per collector run |
 | `ir 100 20` | 100 raw pairs, nominal 20ms interval. Start a new run with `--sensor`, `--offset-mm`, `--height-mm`, `--surface` each time |
 | `servo 16 15 300` | One supported LF hip step and return, 15 ticks at speed setting 300. Repeat with negative delta when safe |
+| `v` | With the current lab-cal profile, run the supported LF hip video step after a countdown. See [Hip step measurement](JOINT_STEP_CAPTURE.md). |
 | `gait 30 30 1 0` | One bounded forward cycle. `0` reads two relevant joints per phase. Use `1` for all 12 per phase after the first safe run |
 | `gait 35 25 3 0` | Three-cycle arc. Limits are signed goals ±45 and 1–5 cycles. Start with one cycle per direction |
 | `track 15` | v16 line-following in the lab image with buffered phase and IR telemetry, capped at 15 seconds |

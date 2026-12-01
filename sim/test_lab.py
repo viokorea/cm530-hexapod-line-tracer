@@ -12,10 +12,21 @@ import yaml
 from fit_servo import fit, synthetic
 from lab_collect import Capture, encode_command
 from lab_video import analyze, tag_points
+from lab_joint_angle import relative_yaw, synchronized_samples
 from live_pose import MODEL, RAD_PER_TICK, STALE_NS, PoseState, angle, calibration, capture_pose, frames_for_capture
 
 
 class CollectorTests(unittest.TestCase):
+    def test_single_key_ir_is_recorded_left_right(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            capture = Capture(root, {"surface": "white"})
+            capture.handle(b"IR I=500 IV=479\r\n", 123)
+            capture.close()
+            with (root / "host_ir.csv").open(newline="") as stream:
+                row = next(csv.DictReader(stream))
+            self.assertEqual((row["left_adc"], row["right_adc"], row["surface"]), ("479", "500", "white"))
+
     def test_dropped_packet_invalid_position_and_raw_bytes(self):
         lines = (b"CM530 lab-cal protocol 1\r\n", b"@L,0,100,R,2,0\r\n",
                  b"@L,2,120,C,0,3,16,550,300\r\n", b"@L,3,122,S,16,550,510,300,1\r\n",
@@ -66,6 +77,12 @@ class CollectorTests(unittest.TestCase):
     def test_motion_protocol_needs_explicit_line(self):
         self.assertEqual(encode_command("servo 16 -15 300", "lab-cal"), b"!servo 16 -15 300\n")
         self.assertEqual(encode_command("q", "lab-cal"), b"q")
+        self.assertEqual(encode_command("v", "lab-cal"), b"v")
+        self.assertEqual(encode_command("R", "lab-cal"), b"R")
+        self.assertEqual(encode_command("I", "lab-cal"), b"I")
+        self.assertEqual(encode_command("K", "lab-cal"), b"K")
+        with self.assertRaises(ValueError):
+            encode_command("v", "lab-readonly")
         self.assertEqual(encode_command("monitor 100 100", "lab-cal"), b"!monitor 100 100\n")
         with self.assertRaises(ValueError):
             encode_command("g", "lab-cal")
@@ -113,6 +130,18 @@ class PoseTests(unittest.TestCase):
 
 
 class VideoTests(unittest.TestCase):
+    def test_relative_link_angle_and_encoder_alignment(self):
+        body = np.float32([[0, 0], [100, 0], [100, 100], [0, 100]])
+        rotation = np.array([[0, -1], [1, 0]])
+        link = (body - 50) @ rotation + [130, 110]
+        self.assertAlmostEqual(relative_yaw(body, link), np.pi / 2)
+        ms = np.arange(0, 201, 20)
+        ticks = np.where(ms < 100, 0, 15)
+        poses = np.column_stack((ms / 1000, np.radians(ticks * -0.3)))
+        clock = dict(mcu_ms_per_video_s=1000, offset_ms=0, boot_index=0)
+        paired = synchronized_samples(poses, np.column_stack((ms, ticks)), 100, clock, 0)
+        np.testing.assert_allclose(paired[:, 4], ticks * -0.3)
+
     def test_decode_real_dictionary_pattern_and_two_flash_clock(self):
         config = json.loads(Path(__file__).with_name("lab-camera.example.json").read_text())
         matrix = np.asarray(config["camera_matrix"], float)

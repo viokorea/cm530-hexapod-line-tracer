@@ -5,7 +5,8 @@
 #define LAB_CAPACITY 900U
 #define LAB_SYNC_PIN GPIO_Pin_12
 
-enum LabJob { LAB_IDLE, LAB_IR, LAB_SERVO, LAB_GAIT, LAB_TRACK, LAB_HOME, LAB_SYNC, LAB_MONITOR, LAB_TEACH };
+enum LabJob { LAB_IDLE, LAB_IR, LAB_SERVO, LAB_GAIT, LAB_TRACK, LAB_HOME, LAB_SYNC, LAB_MONITOR, LAB_TEACH,
+              LAB_VIDEO_WAIT };
 enum LabResult { LAB_START, LAB_DONE, LAB_ABORT, LAB_FAULT, LAB_LIMIT, LAB_BAD_COMMAND };
 
 typedef struct {
@@ -134,6 +135,12 @@ static void lab_ir(word points, word period)
     for (index = 0U; index < points && !lab_interrupt(); ++index) {
         u32 begin = lab_now();
         IR_Read();
+        if (IR_4 > 4095U || IR_1 > 4095U) {
+            if (IR_1 > 4095U) TX("IR port I conversion timeout\r\n");
+            if (IR_4 > 4095U) TX("IR port IV conversion timeout\r\n");
+            lab_end(LAB_FAULT);
+            return;
+        }
         lab_row(lab_now(), 'I', 2U, IR_4, IR_1, 0, 0, 0, 0);
         lab_wait_period(begin, period);
     }
@@ -397,6 +404,25 @@ static void lab_sync(word identifier)
     lab_end(LAB_DONE);
 }
 
+#ifndef CM530_LAB_READONLY
+static void lab_video_step(void)
+{
+    if (!stance_ready || lab_released_id) {
+        lab_start(LAB_VIDEO_WAIT, 0U);
+        lab_end(LAB_FAULT);
+        return;
+    }
+    lab_start(LAB_VIDEO_WAIT, 0U);
+    (void)lab_wait(10000U);
+    lab_end(LAB_DONE);
+    if (lab_aborted) return;
+    lab_sync(1U);
+    if (lab_aborted || lab_timeout) return;
+    lab_servo(16U, 15, 300U);
+    if (!lab_aborted && !lab_timeout) lab_sync(2U);
+}
+#endif
+
 static void lab_hold_home(void)
 {
     byte i;
@@ -410,11 +436,20 @@ static void lab_hold_home(void)
 
 static int lab_number(char **cursor, int *out)
 {
-    char *end;
-    long value = strtol(*cursor, &end, 10);
-    if (end == *cursor || value < -10000L || value > 10000L || (*end && *end != ' ')) return 0;
-    *cursor = end;
-    *out = (int)value;
+    char *at = *cursor;
+    int negative;
+    int value = 0;
+    while (*at == ' ') ++at;
+    negative = *at == '-';
+    if (negative || *at == '+') ++at;
+    if (*at < '0' || *at > '9') return 0;
+    do {
+        value = value * 10 + (*at++ - '0');
+        if (value > 10000) return 0;
+    } while (*at >= '0' && *at <= '9');
+    if (*at && *at != ' ') return 0;
+    *cursor = at;
+    *out = negative ? -value : value;
     return 1;
 }
 
@@ -477,10 +512,15 @@ invalid:
 static int lab_key(byte key)
 {
     if (key == '!') lab_command();
+    else if (key == 'm') lab_monitor(1U, 100U);
+    else if (key == 'I') lab_ir(100U, 20U);
 #ifdef CM530_LAB_READONLY
     else if (key == '?') print_menu();
     else if (key == 'i' || key == 'p') return 0;
 #else
+    else if (key == 'v') lab_video_step();
+    else if (key == 'R' && !lab_released_id) lab_servo(2U, 15, 300U);
+    else if (key == 'K' && !lab_released_id) lab_servo(6U, 15, 300U);
     else if (key == 'o') {
         int ready;
         if (lab_released_id) {
@@ -497,6 +537,9 @@ static int lab_key(byte key)
         print_menu();
         TX("!ir N ms | !servo ID delta speed | !gait L R cycles detail | !track sec | !sync ID; q aborts\r\n");
         TX("!monitor snapshots ms reads pose. Support the robot before using manual teach.\r\n");
+        TX("v: wait 10 s, flash, supported LF hip step, flash; q aborts\r\n");
+        TX("R: supported RF hip step | K: supported LF knee step\r\n");
+        TX("I: record 100 IR samples\r\n");
     } else if (key == 'q' || key == 27U) {
         lab_row(lab_now(), 'R', 2U, LAB_IDLE, LAB_ABORT, 0, 0, 0, 0);
     } else if (strchr("12hkwtrgsxy", key) != 0) {

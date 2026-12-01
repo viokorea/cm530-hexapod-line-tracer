@@ -214,6 +214,22 @@ static int track_last_right_travel;
 static int track_previous_edge_side;
 static int track_motion_hint;
 static int track_watch_motion;
+#ifdef CM530_V16_AUTOSTART
+#define AUTO_START_BUTTON GPIO_Pin_3
+#define AUTO_START_DELAY_MS 10000U
+static int auto_home_active;
+static int auto_cancelled;
+
+static int auto_stop_requested(void)
+{
+    if (GPIO_ReadInputDataBit(GPIOB, AUTO_START_BUTTON) == Bit_RESET)
+        auto_cancelled = 1;
+    if (!track_active && USART_GetFlagStatus(USART3, USART_FLAG_RXNE) != RESET &&
+        (byte)USART_ReceiveData(USART3) == 'q')
+        auto_cancelled = 1;
+    return auto_cancelled;
+}
+#endif
 #ifdef CM530_LAB_CAL
 static void lab_init(void);
 static int lab_key(byte key);
@@ -333,12 +349,16 @@ static void print_menu(void)
 {
 #if defined(CM530_LAB_READONLY)
     TX("\r\nCM530 lab-readonly protocol 1\r\n");
-    TX("!monitor snapshots ms | !ir N ms | !sync ID; q stops capture\r\n");
+    TX("m snapshot | !monitor snapshots ms | !ir N ms | !sync ID; q stops capture\r\n");
     return;
 #elif defined(CM530_LAB_CAL)
     TX("\r\nCM530 lab-cal protocol 1\r\n");
 #elif defined(CM530_E2_CMA)
     TX("\r\nCM530 tripod track demo E2 CMA-ES\r\n");
+#elif defined(CM530_V16_AUTOSTART)
+    TX("\r\nCM530 v16 video autostart: 10 s, START stops\r\n");
+#elif defined(CM530_V16_SWEEP)
+    TX("\r\nCM530 tripod track demo v16 sweep retry\r\n");
 #else
     TX("\r\nCM530 tripod track demo v16\r\n");
 #endif
@@ -356,6 +376,12 @@ static void print_menu(void)
 static void print_ir_raw(void)
 {
     IR_Read();
+#ifdef CM530_LAB_CAL
+    if (IR_1 > 4095U || IR_4 > 4095U) {
+        TX("IR conversion timeout\r\n");
+        return;
+    }
+#endif
     TX("IR I=");
     TXD(IR_1);
     TX(" IV=");
@@ -423,6 +449,12 @@ static void delay_with_ir(u32 milliseconds, const char *phase, int in_motion)
 {
     while (milliseconds > 0U) {
         u32 slice = milliseconds;
+#ifdef CM530_V16_AUTOSTART
+        if (track_active && auto_stop_requested()) {
+            track_stop = 1;
+            return;
+        }
+#endif
 #ifdef CM530_LAB_CAL
         if (track_active && lab_interrupt()) {
             track_stop = 1;
@@ -473,6 +505,21 @@ int main(void)
 #endif
 
     print_menu();
+#ifdef CM530_V16_AUTOSTART
+    {
+        u32 waiting;
+        for (waiting = 0U; waiting < AUTO_START_DELAY_MS && !auto_stop_requested(); ++waiting)
+            mDelay(1U);
+        if (!auto_stop_requested()) {
+            auto_home_active = 1;
+            (void)initialize_stance(home_positions);
+            auto_home_active = 0;
+            if (stance_ready && !auto_stop_requested())
+                run_track();
+        }
+        auto_cancelled = 0;
+    }
+#endif
 #ifndef CM530_LAB_READONLY
     TX("Default home and joint directions are loaded. Press o when ready.\r\n");
 #endif
@@ -981,6 +1028,10 @@ static int initialize_stance(const word positions[])
     }
 
     TX("Moving to home.\r\n");
+#ifdef CM530_V16_AUTOSTART
+    if (auto_home_active && auto_stop_requested())
+        return 0;
+#endif
 #ifdef CM530_LAB_CAL
     if (lab_interrupt())
         return 0;
@@ -997,6 +1048,10 @@ static int initialize_stance(const word positions[])
     for (index = 0U; index < LEG_COUNT; ++index) {
         word hip_torque;
         word knee_torque;
+#ifdef CM530_V16_AUTOSTART
+        if (auto_home_active && auto_stop_requested())
+            return 0;
+#endif
 #ifdef CM530_LAB_CAL
         if (lab_interrupt()) return 0;
 #endif
@@ -1014,6 +1069,10 @@ static int initialize_stance(const word positions[])
 
     /* At speed 35, an AX-12A needs roughly 13 ms per position unit unloaded. */
     mDelay(300U + 16U * (u32)max_travel);
+#ifdef CM530_V16_AUTOSTART
+    if (auto_home_active && auto_stop_requested())
+        return 0;
+#endif
 #ifdef CM530_LAB_CAL
     if (lab_interrupt())
         return 0;
@@ -1307,7 +1366,12 @@ static int check_fast_pair(const Joint *left_joint, word left_goal, word *left_a
                            const char *phase)
 {
     byte attempt;
-    for (attempt = 0U; attempt < 3U; ++attempt) {
+#ifdef CM530_V16_SWEEP
+    const byte attempts = phase[0] == 's' ? 5U : 3U;
+#else
+    const byte attempts = 3U;
+#endif
+    for (attempt = 0U; attempt < attempts; ++attempt) {
         int left_error;
         int right_error;
         if (track_active && track_stop)
@@ -1318,9 +1382,14 @@ static int check_fast_pair(const Joint *left_joint, word left_goal, word *left_a
         left_error = (int)*left_actual - left_goal;
         right_error = (int)*right_actual - right_goal;
         if (left_error >= -WALK_JOINT_TOLERANCE && left_error <= WALK_JOINT_TOLERANCE &&
-            right_error >= -WALK_JOINT_TOLERANCE && right_error <= WALK_JOINT_TOLERANCE)
+            right_error >= -WALK_JOINT_TOLERANCE && right_error <= WALK_JOINT_TOLERANCE) {
+#ifdef CM530_V16_SWEEP
+            if (attempt >= 3U)
+                TX("FAST sweep extra retry passed\r\n");
+#endif
             return 1;
-        if (attempt < 2U)
+        }
+        if (attempt + 1U < attempts)
             delay_with_ir(WALK_POSITION_RECHECK_MS, phase, 1);
     }
 
@@ -1582,14 +1651,25 @@ TxDDecimal((word)value);
 static word IR_Sample(ADC_TypeDef *adc, GPIO_TypeDef *port, u16 pinP, u16 pinM)
 {
 word v;
+#ifdef CM530_LAB_CAL
+word polls = 200U;
+#endif
 GPIO_SetBits(port, pinP);
 GPIO_ResetBits(port, pinM);
 GPIO_ResetBits(GPIOC, SEL_MASK);
 uDelay(30);
 ADC_ClearFlag(adc, ADC_FLAG_EOC);
 ADC_SoftwareStartConvCmd(adc, ENABLE);
+#ifdef CM530_LAB_CAL
+while (ADC_GetFlagStatus(adc, ADC_FLAG_EOC) == RESET && polls > 0U) {
+    --polls;
+    uDelay(1U);
+}
+v = ADC_GetFlagStatus(adc, ADC_FLAG_EOC) == RESET ? 65535U : ADC_GetConversionValue(adc);
+#else
 while (ADC_GetFlagStatus(adc, ADC_FLAG_EOC) == RESET) { }
 v = ADC_GetConversionValue(adc);
+#endif
 GPIO_ResetBits(port, pinP | pinM);
 return v;
 }
@@ -1597,6 +1677,9 @@ void IR_Read(void)
 {
 IR_1 = IR_Sample(ADC1, GPIOA, PIN_SIG_MOT1P, PIN_SIG_MOT1M);
 IR_4 = IR_Sample(ADC2, GPIOC, PIN_SIG_MOT4P, PIN_SIG_MOT4M);
+#ifdef CM530_LAB_CAL
+if (track_active && (IR_1 > 4095U || IR_4 > 4095U)) track_stop = 1;
+#endif
 }
 /* 0 at center, about +/-1000 for a full black-white swing. */
 int IR_CenterError(word raw, word center, word blackMin, word whiteMax)
@@ -1770,6 +1853,9 @@ void GPIO_Configuration(void)
 {
 GpioInit(GPIOB, PIN_PC_TXD, GPIO_Mode_AF_PP); /* USART3 TX */
 GpioInit(GPIOB, PIN_PC_RXD, GPIO_Mode_IN_FLOATING); /* USART3 RX */
+#ifdef CM530_V16_AUTOSTART
+GpioInit(GPIOB, AUTO_START_BUTTON, GPIO_Mode_IPU);
+#endif
 #ifdef CM530_LAB_CAL
 GpioInit(GPIOB, LAB_SYNC_PIN, GPIO_Mode_Out_PP); /* AUX video sync */
 #endif
@@ -1827,6 +1913,12 @@ if (gwTimingDelay != 0x00) gwTimingDelay--;
 }
 void mDelay(u32 nTime)
 {
+#ifdef CM530_V16_AUTOSTART
+if (auto_home_active && nTime > 2U) {
+    while (nTime-- && !auto_stop_requested()) uDelay(1000U);
+    return;
+}
+#endif
 #ifdef CM530_LAB_CAL
 if (lab_home_busy && nTime > 2U) {
     while (nTime-- && !lab_interrupt()) uDelay(1000U);

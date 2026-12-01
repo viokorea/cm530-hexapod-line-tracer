@@ -3,6 +3,7 @@
 import argparse
 import csv
 from datetime import datetime, timezone
+from importlib.util import find_spec
 import json
 from pathlib import Path
 import re
@@ -30,7 +31,7 @@ RECORDS = {
 }
 EXTRAS = {"I": ("sample_index", "sensor", "offset_mm", "height_mm", "surface"),
           "S": ("joint", "goal_sent_ms"), "M": ("run_id", "monitor_index", "goal_ticks")}
-JOBS = ("idle", "ir", "servo", "gait", "track", "home", "sync", "monitor", "teach")
+JOBS = ("idle", "ir", "servo", "gait", "track", "home", "sync", "monitor", "teach", "video_wait")
 RESULTS = ("start", "done", "abort", "fault", "limit", "bad_command")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 
@@ -53,8 +54,11 @@ class Capture:
                     for kind, (name, fields) in RECORDS.items()}
         self.host = self.writer("host_events", ("host_monotonic_ns", "kind", "text"))
         self.legacy = self.writer("legacy_ir", ("host_monotonic_ns", "sample", "position", "motion", "phase", "ir_I", "ir_IV"))
+        self.host_ir = self.writer("host_ir", ("host_monotonic_ns", "sample_index", "left_adc", "right_adc",
+                                               "sensor", "offset_mm", "height_mm", "surface"))
+        self.quiet_ir = False
         self.stats = dict(packets=0, missing_packets=0, malformed_packets=0, duplicate_or_out_of_order=0,
-                          resets=0, initial_seq=None, serial_bytes=0, buffered_tail_bytes=0)
+                          resets=0, initial_seq=None, serial_bytes=0, buffered_tail_bytes=0, host_ir_samples=0)
         self.last = None
         self.boot = 0
         self.ir_index = 0
@@ -82,7 +86,14 @@ class Capture:
             return
         if not raw.startswith(b"@L,"):
             text = raw.decode("utf-8", errors="replace").strip()
-            if re.fullmatch(r"\d+,[a-z_]+,[a-z_]+,[a-z_]+,\d+,\d+", text):
+            ir = re.fullmatch(r"IR I=(\d+) IV=(\d+)", text)
+            if ir:
+                self.stats["host_ir_samples"] += 1
+                self.host_ir.writerow((stamp, self.stats["host_ir_samples"], ir[2], ir[1], self.metadata.get("sensor"),
+                                       self.metadata.get("offset_mm"), self.metadata.get("height_mm"), self.metadata.get("surface")))
+                if self.display and not self.quiet_ir:
+                    print(text, flush=True)
+            elif re.fullmatch(r"\d+,[a-z_]+,[a-z_]+,[a-z_]+,\d+,\d+", text):
                 self.legacy.writerow((stamp, *text.split(",")))
             elif self.display and text:
                 print(text, flush=True)
@@ -157,8 +168,13 @@ class Capture:
             fields[3] = fields[3] if fields[3] in (0, 1) else ""
             extras = (self.metadata.get("run_id"), self.monitor_index, "")
         self.csv[kind].writerow((mcu, seq, self.boot, stamp, *fields, *extras))
-        if kind in ("L", "M", "T"):
+        if kind in ("L", "M", "R", "T", "Y"):
             self.files[RECORDS[kind][0]].flush()
+        if kind == "R":
+            self.raw.flush()
+            if fields[1] != 0:
+                for stream in self.streams:
+                    stream.flush()
 
     def close(self):
         self.raw.close()
@@ -172,6 +188,9 @@ class Capture:
 def encode_command(text, profile):
     if text == "home":
         text = "o"
+    if (text in ("m", "I") and profile in ("lab-cal", "lab-readonly")) or (
+            text in ("v", "R", "K") and profile == "lab-cal"):
+        return text.encode("ascii")
     if text in ("?", "q", "i", "p") or (text == "o" and profile != "lab-readonly") or (
             profile in ("v16", "e2-cma") and text in ("g", "s", "x", "w", "t", "r")):
         return text.encode("ascii")
@@ -216,6 +235,23 @@ def live_capture(capture, port_name, profile, manual_teach=False):
                     break
                 if text.startswith("mark "):
                     capture.host.writerow((time.monotonic_ns(), "mark", text[5:]))
+                elif text == "ir100":
+                    capture.host.writerow((time.monotonic_ns(), "send", "ir100 (100 polls)"))
+                    capture.files["host_events"].flush()
+                    start = capture.stats["host_ir_samples"]
+                    capture.quiet_ir = True
+                    try:
+                        for index in range(100):
+                            if errors:
+                                break
+                            port.write(b"i")
+                            time.sleep(0.35 if index == 0 else 0.035)
+                            if index == 0 and capture.stats["host_ir_samples"] == start:
+                                break
+                        time.sleep(0.2)
+                        print(f"IR samples: {capture.stats['host_ir_samples'] - start}/100", flush=True)
+                    finally:
+                        capture.quiet_ir = False
                 elif text:
                     try:
                         teach = re.fullmatch(r"(release|lock) (\d{1,2})", text)
@@ -232,6 +268,7 @@ def live_capture(capture, port_name, profile, manual_teach=False):
                         print(error)
                         continue
                     capture.host.writerow((time.monotonic_ns(), "send", text))
+                    capture.files["host_events"].flush()
                     port.write(command)
         except (KeyboardInterrupt, EOFError):
             pass
@@ -274,6 +311,8 @@ def main():
         parser.error("session and run IDs must be simple names")
     if args.replay and not args.replay.is_file():
         parser.error("replay file does not exist")
+    if args.port and find_spec("serial") is None:
+        parser.error("install the serial collector dependency with: python -m pip install pyserial==3.5")
     path = args.root / args.session / "runs" / args.run
     try:
         path.mkdir(parents=True, exist_ok=False)
