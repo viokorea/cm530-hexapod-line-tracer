@@ -1,0 +1,23 @@
+{
+  "source_sha256": "639d9b4096e7ef9182b52db4dfb34b5277020f9f3940c12093aafe30ad40b659",
+  "model_sha256": "268997a3e4d2561ae7d945dbc633371b36a57c24cffbcb3c7c42d17a708f1d10",
+  "source_mass_kg": 1.218,
+  "candidate_mass_kg": 1.2179999999999997,
+  "ax12a_each_kg": 0.0546,
+  "cm530_kg": 0.054,
+  "ax12a_xyz_m": [
+    0.032,
+    0.04,
+    0.05
+  ],
+  "cm530_xyz_m": [
+    0.084,
+    0.053,
+    0.0252
+  ],
+  "source_chassis_mass_kg": 0.36,
+  "candidate_chassis_mass_kg": 0.6599999999999999,
+  "same_joint_anchors_and_home_sites": true,
+  "settled_feet": 6,
+  "settled_chassis_clearance_m": 0.10104804565006592
+}

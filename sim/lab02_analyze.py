@@ -3,7 +3,6 @@ import argparse
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
-import subprocess
 
 import cv2
 import matplotlib
@@ -25,6 +24,7 @@ from lab02_twin import (IDS, HIP_IDS, POSE_COLUMNS, Twin, axes_from_home, feedba
 from lab02_vision import TAG_LEGS, camera_values, checked_transform, extract, load_tags, rows, write_csv
 from lab_video import phase_deltas
 from live_pose import calibration
+from lab_collect import source_commit
 from physics_study import Physics, candidate, dump
 from identify_physics import provenance
 
@@ -503,9 +503,9 @@ def execute(args):
                   sources=[provenance(path) for path in (video, args.calibration, args.tags, args.model, args.home_axis,
                           args.joints, args.actuator, args.track, metadata_file,
                           args.calibration.parent / config["ground_reference_image"] if config.get("ground_reference_image") else None,
-                          *(args.run / f"{name}.csv" for name in TABLES)) if path and path.is_file()])
-    git = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False) if Path(".git").exists() else None
-    report["analysis_commit"] = git.stdout.strip() if git and git.returncode == 0 else None
+                          *(args.run / f"{name}.csv" for name in (*TABLES, "host_events"))) if path and path.is_file()])
+    report["analysis_commit"] = source_commit()
+    report["collector_commit"] = metadata.get("collector_commit")
     report["libraries"] = {"opencv": cv2.__version__, "mujoco": mujoco.__version__}
     if args.mode == "qc":
         dump(args.output / "report.json", report)

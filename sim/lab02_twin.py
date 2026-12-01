@@ -216,10 +216,12 @@ class Twin:
                             for j in sorted(IDS, key=self.actuator.get)])
         self.data.ctrl[:] = desired
         dt = self.model.opt.timestep
+        if not isinstance(parameters, dict) or set(parameters) - {"command_delay_ms", "rate_scale", "position_lag_ms"}:
+            raise ValueError("freeze one actuator parameter set with command_delay_ms, rate_scale and position_lag_ms")
         delay = parameters.get("command_delay_ms", 0)
         rate_scale = parameters.get("rate_scale", 1)
         lag_ms = parameters.get("position_lag_ms", 0)
-        if delay < 0 or not 0 < rate_scale <= 1.2 or lag_ms < 0:
+        if not np.isfinite([delay, rate_scale, lag_ms]).all() or delay < 0 or not 0 < rate_scale <= 1.2 or lag_ms < 0:
             raise ValueError("invalid frozen actuator parameter set")
         start = min(commands)
         command_list = [(time + delay, values) for time, values in commands.items()]

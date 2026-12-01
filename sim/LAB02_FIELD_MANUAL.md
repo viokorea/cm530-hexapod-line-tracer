@@ -118,6 +118,7 @@ python sim/lab02_analyze.py --run real_data/lab-02/runs/straight-off-01 \
 - `joined_joints.csv`·`joint_residuals.csv`는 목표/encoder/영상과 가상 태그 잔차, `halfsteps.csv`는 A/B dx/dy/yaw/duration, `ir-steering-gate.png`는 공통 MCU 시각의 IR/조향/게이트 비교다.
 - `command-replay-*.csv`·`command-tags-*.csv`는 초기 상태를 한 번만 쓴 자유 동역학 예측이다. 선택적 `--actuator`는 미리 정한 delay/rate/lag JSON을 읽으며 기본은 지연·추가 lag 0, rate 배율 1이다. `--track track.json`의 `{"xy_m":[[0,0],[1,0]]}`는 조사된 세계 좌표의 예시 형식이며 선택 시 자율 v16 결과를 별도로 생성한다. 자율 비교에는 명목 IR 광학과 별도의 actuator 근사가 적용된다.
 - `python sim/lab02_compare.py derived/off01 derived/on01 --output derived/off-on`으로 쌍을 비교한다. `--objective objective.json`은 사전 등록한 `roles`, `measurement_scales`의 `xy_rms_m` / `yaw_rms_deg`로 동결 후보를 비교한다. 검증 run은 다른 역할과 분리한다. 동의한 측정 불확실성 없이 실측 물성 최적화를 시작할 근거는 아직 없다.
+- ROBOTIS 도면·STEP을 반영한 [별도 Twin 후보](ROBOTIS_TWIN.md)는 기존 v10과 따로 분석한다.
 - MCU 상태와 영상 관측으로 설정한 기구학 재생과 자유 예측은 해석이 다르다. 현재 보정 지원은 HOME·축과 받침 서보 응답, 동결 물리 후보 평가까지다. 부하별 토크–속도·마찰·COM 역추정, 발 slip 모델 적합과 독립 실물 검증은 대응 측정 후 수행한다.
 
 ## 5. 검증과 백업

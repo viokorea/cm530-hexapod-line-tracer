@@ -90,13 +90,34 @@ def home_ground_shift(knee_angle_deg):
     return CONTACT_EDGE_X * math.sin(angle) + KNEE_HEIGHT * (math.cos(angle) - 1)
 
 
-def assembly(reference, home_knee_deg=0, legs=LEGS):
-    motor = cq.importers.importStep(str(reference)).val()
+def official_motor(reference):
+    """Place the ROBOTIS native shaft origin into the photo assembly's X/Y/Z convention."""
+    shape = cq.importers.importStep(str(reference)).val()
+    bounds = shape.BoundingBox()
+    if (not shape.isValid() or len(shape.Solids()) < 2 or abs(bounds.xlen - 32) > .1
+            or abs(bounds.ylen - 50) > .1 or abs(bounds.zlen - 40) > .1
+            or abs(bounds.ymax - 11.5) > .1):
+        raise ValueError("unexpected ROBOTIS AX-12A STEP axes or dimensions")
+    return shape.rotate(SOURCE_ORIGIN, (1, 0, 0), 90)
+
+
+def cm530_case():
+    # Drawing dimensions are exact here. Fillet radius is a visual approximation.
+    case = cq.Workplane("XY").box(84, 53, 25.2).edges("|Z").fillet(1.4).val()
+    for x in (-36, 36):
+        for y in (-24, 24):
+            case = case.cut(cylinder(1.1, 30, (x, y, -15), (0, 0, 1)))
+    return case.clean()
+
+
+def assembly(reference, home_knee_deg=0, legs=LEGS, *, robotis=False):
+    motor = official_motor(reference) if robotis else cq.importers.importStep(str(reference)).val()
     basis = motor.BoundingBox()
     if not motor.isValid() or abs(basis.xlen - 32) > 0.01 or abs(basis.zlen - 50) > 0.01:
         raise ValueError("Unexpected AX-12A reference geometry")
     # Reference horn axis is parallel to Y, 11.5 mm below the 50 mm envelope top.
-    motor = motor.translate((0, 0, -38.5))
+    if not robotis:
+        motor = motor.translate((0, 0, -38.5))
     # The reference is 37 mm deep. The manufacturer drawing shows a 40 mm
     # envelope. Add a separate rear envelope marker, rather than scaling holes.
     rear_marker = cylinder(8, 3, (0, 16, 0), (0, 1, 0))
@@ -126,7 +147,10 @@ def assembly(reference, home_knee_deg=0, legs=LEGS):
         band = box((CHASSIS_LENGTH, 6, 10), (0, side * 41, HIP_HEIGHT + ground_shift))
         chassis = chassis.fuse(riser, band)
     frame.add(chassis.clean(), name="chassis_photo_envelope", color=light)
-    frame.add(box((74, 54, 23), (-1, 0, 143.5 + ground_shift)), name="CM530_photo_envelope", color=light)
+    if robotis:
+        frame.add(cm530_case().translate((-1, 0, 144.6 + ground_shift)), name="CM530_drawing_case", color=light)
+    else:
+        frame.add(box((74, 54, 23), (-1, 0, 143.5 + ground_shift)), name="CM530_photo_envelope", color=light)
     frame.add(box((66, 37, 18), (-3, 0, 101 + ground_shift)), name="battery_photo_envelope", color=uncertain)
     for side in (-1, 1):
         frame.add(box((21, 17, 24), (65, side * 14.5, 97 + ground_shift)),
@@ -162,6 +186,8 @@ def assembly(reference, home_knee_deg=0, legs=LEGS):
             (pad, (60, 0, 0), f"{leg}_edge_contact_pad", pad_color),
         )
         for part, offset, label, color in components:
+            if robotis and (part is rear_marker or part is hip_rear):
+                continue
             angle = mount_yaw if part is hip_motor or part is hip_rear else yaw
             shape = part.translate(offset)
             if home_knee_deg and any(part is item for item in (motor, rear_marker, foot, pad)):

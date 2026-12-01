@@ -42,6 +42,19 @@ RESULTS = ("start", "done", "abort", "fault", "limit", "bad_command")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 
 
+def source_commit():
+    root = Path(__file__).resolve().parent.parent
+    try:
+        if (root / ".git").exists():
+            commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                                    capture_output=True, text=True, check=False).stdout.strip()
+        else:
+            commit = (root / "SOURCE_COMMIT.txt").read_text(encoding="ascii").strip()
+        return commit if re.fullmatch(r"[a-f0-9]{40}", commit) else None
+    except OSError:
+        return None
+
+
 def write_metadata(path, metadata):
     staging = path.with_suffix(".tmp")
     staging.write_text(json.dumps(metadata, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
@@ -349,12 +362,7 @@ def main():
                     host_monotonic_clock="time.monotonic_ns reception; not MCU sample time", baud=BAUD,
                     started_utc=datetime.now(timezone.utc).isoformat(), notes=args.notes,
                     source=str(args.replay) if args.replay else args.port)
-    try:
-        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
-        if commit.returncode == 0:
-            metadata["collector_commit"] = commit.stdout.strip()
-    except FileNotFoundError:
-        pass
+    metadata["collector_commit"] = source_commit()
     capture = Capture(path, metadata, display=bool(args.port))
     try:
         if args.replay:

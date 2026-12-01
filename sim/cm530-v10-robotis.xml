@@ -1,0 +1,113 @@
+<mujoco model="Lab-02 v10 geometry + ROBOTIS case dimensions and mass redistribution">
+  <compiler angle="radian" />
+  <option timestep="0.004" integrator="implicitfast" />
+  <visual>
+    <global azimuth="135" elevation="-30" />
+  </visual>
+  <default>
+    <joint limited="true" armature="0.004" damping="0.12" />
+    <geom friction="0.9 0.005 0.0001" />
+    <default class="leg">
+      <geom type="capsule" contype="0" conaffinity="0" />
+    </default>
+    <position kp="10" kv="0.24" forcelimited="true" forcerange="-0.8 0.8" />
+  </default>
+  <worldbody>
+    <light pos="0 0 2" />
+    <geom name="ground" type="plane" size="4 2 0.05" rgba="0.85 0.86 0.86 1" />
+    <geom name="track" type="box" pos="1.0 0 -0.001" size="2.0 0.0175 0.0014" rgba="0.06 0.06 0.07 1" contype="0" conaffinity="0" />
+    <body name="chassis" pos="0 0 0.1263214486">
+      <freejoint name="base" />
+      <geom type="box" size="0.058 0.040 0.012" mass="0.2784" rgba="0.17 0.25 0.32 1" pos="0 0 -0.013" />
+      <site name="ir_left_IV" pos="0.065 0.0145 -0.05" size="0.005" rgba="0.9 0.25 0.18 1" />
+      <site name="ir_right_I" pos="0.065 -0.0145 -0.05" size="0.005" rgba="0.9 0.25 0.18 1" />
+      <body name="LF_hip_link" pos="0.0645 0.06 0" euler="0 0 0.6806784083">
+        <joint name="LF_hip" axis="0 0 1" range="-0.95 0.95" />
+        <geom class="leg" fromto="0 0 0 0.06 0 -0.0166784043" size="0.016" mass="0.025" rgba="0.20 0.56 0.82 1" />
+        <body name="LF_knee_link" pos="0.06 0 -0.0166784043" euler="0 -0.2967059728 0">
+          <joint name="LF_knee" axis="0 1 0" range="-0.85 0.65" />
+          <geom class="leg" fromto="0 0 0 0.01243855756 0 -0.1168871389" size="0.013" mass="0.0054" rgba="0.20 0.56 0.82 1" />
+          <geom name="LF_foot" type="capsule" size="0.0015" mass="0.008" rgba="0.1 0.13 0.15 1" fromto="0.01243855756 -0.0145 -0.1168871389 0.01243855756 0.0145 -0.1168871389" />
+          <site name="LF_contact_edge" pos="0.012 0 -0.118321596" size="0.0015" rgba="0 0 0 0" />
+          <geom name="LF_AX12A_knee" type="box" pos="0 -0.001 -0.0135" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" />
+        </body>
+      </body>
+      <body name="LM_hip_link" pos="0 0.0825 0" euler="0 0 1.570796327">
+        <joint name="LM_hip" axis="0 0 1" range="-0.95 0.95" />
+        <geom class="leg" fromto="0 0 0 0.06 0 -0.0166784043" size="0.016" mass="0.025" rgba="0.20 0.56 0.82 1" />
+        <body name="LM_knee_link" pos="0.06 0 -0.0166784043" euler="0 -0.2967059728 0">
+          <joint name="LM_knee" axis="0 1 0" range="-0.85 0.65" />
+          <geom class="leg" fromto="0 0 0 0.01243855756 0 -0.1168871389" size="0.013" mass="0.0054" rgba="0.20 0.56 0.82 1" />
+          <geom name="LM_foot" type="capsule" size="0.0015" mass="0.008" rgba="0.1 0.13 0.15 1" fromto="0.01243855756 -0.0145 -0.1168871389 0.01243855756 0.0145 -0.1168871389" />
+          <site name="LM_contact_edge" pos="0.012 0 -0.118321596" size="0.0015" rgba="0 0 0 0" />
+          <geom name="LM_AX12A_knee" type="box" pos="0 -0.001 -0.0135" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" />
+        </body>
+      </body>
+      <body name="LR_hip_link" pos="-0.0645 0.06 0" euler="0 0 2.49582083">
+        <joint name="LR_hip" axis="0 0 1" range="-0.95 0.95" />
+        <geom class="leg" fromto="0 0 0 0.06 0 -0.0166784043" size="0.016" mass="0.025" rgba="0.20 0.56 0.82 1" />
+        <body name="LR_knee_link" pos="0.06 0 -0.0166784043" euler="0 -0.2967059728 0">
+          <joint name="LR_knee" axis="0 1 0" range="-0.85 0.65" />
+          <geom class="leg" fromto="0 0 0 0.01243855756 0 -0.1168871389" size="0.013" mass="0.0054" rgba="0.20 0.56 0.82 1" />
+          <geom name="LR_foot" type="capsule" size="0.0015" mass="0.008" rgba="0.1 0.13 0.15 1" fromto="0.01243855756 -0.0145 -0.1168871389 0.01243855756 0.0145 -0.1168871389" />
+          <site name="LR_contact_edge" pos="0.012 0 -0.118321596" size="0.0015" rgba="0 0 0 0" />
+          <geom name="LR_AX12A_knee" type="box" pos="0 -0.001 -0.0135" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" />
+        </body>
+      </body>
+      <body name="RR_hip_link" pos="-0.0645 -0.06 0" euler="0 0 -2.49582083">
+        <joint name="RR_hip" axis="0 0 1" range="-0.95 0.95" />
+        <geom class="leg" fromto="0 0 0 0.06 0 -0.0166784043" size="0.016" mass="0.025" rgba="0.22 0.68 0.44 1" />
+        <body name="RR_knee_link" pos="0.06 0 -0.0166784043" euler="0 -0.2967059728 0">
+          <joint name="RR_knee" axis="0 1 0" range="-0.85 0.65" />
+          <geom class="leg" fromto="0 0 0 0.01243855756 0 -0.1168871389" size="0.013" mass="0.0054" rgba="0.22 0.68 0.44 1" />
+          <geom name="RR_foot" type="capsule" size="0.0015" mass="0.008" rgba="0.1 0.13 0.15 1" fromto="0.01243855756 -0.0145 -0.1168871389 0.01243855756 0.0145 -0.1168871389" />
+          <site name="RR_contact_edge" pos="0.012 0 -0.118321596" size="0.0015" rgba="0 0 0 0" />
+          <geom name="RR_AX12A_knee" type="box" pos="0 -0.001 -0.0135" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" />
+        </body>
+      </body>
+      <body name="RM_hip_link" pos="0 -0.0825 0" euler="0 0 -1.570796327">
+        <joint name="RM_hip" axis="0 0 1" range="-0.95 0.95" />
+        <geom class="leg" fromto="0 0 0 0.06 0 -0.0166784043" size="0.016" mass="0.025" rgba="0.22 0.68 0.44 1" />
+        <body name="RM_knee_link" pos="0.06 0 -0.0166784043" euler="0 -0.2967059728 0">
+          <joint name="RM_knee" axis="0 1 0" range="-0.85 0.65" />
+          <geom class="leg" fromto="0 0 0 0.01243855756 0 -0.1168871389" size="0.013" mass="0.0054" rgba="0.22 0.68 0.44 1" />
+          <geom name="RM_foot" type="capsule" size="0.0015" mass="0.008" rgba="0.1 0.13 0.15 1" fromto="0.01243855756 -0.0145 -0.1168871389 0.01243855756 0.0145 -0.1168871389" />
+          <site name="RM_contact_edge" pos="0.012 0 -0.118321596" size="0.0015" rgba="0 0 0 0" />
+          <geom name="RM_AX12A_knee" type="box" pos="0 -0.001 -0.0135" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" />
+        </body>
+      </body>
+      <body name="RF_hip_link" pos="0.0645 -0.06 0" euler="0 0 -0.6806784083">
+        <joint name="RF_hip" axis="0 0 1" range="-0.95 0.95" />
+        <geom class="leg" fromto="0 0 0 0.06 0 -0.0166784043" size="0.016" mass="0.025" rgba="0.22 0.68 0.44 1" />
+        <body name="RF_knee_link" pos="0.06 0 -0.0166784043" euler="0 -0.2967059728 0">
+          <joint name="RF_knee" axis="0 1 0" range="-0.85 0.65" />
+          <geom class="leg" fromto="0 0 0 0.01243855756 0 -0.1168871389" size="0.013" mass="0.0054" rgba="0.22 0.68 0.44 1" />
+          <geom name="RF_foot" type="capsule" size="0.0015" mass="0.008" rgba="0.1 0.13 0.15 1" fromto="0.01243855756 -0.0145 -0.1168871389 0.01243855756 0.0145 -0.1168871389" />
+          <site name="RF_contact_edge" pos="0.012 0 -0.118321596" size="0.0015" rgba="0 0 0 0" />
+          <geom name="RF_AX12A_knee" type="box" pos="0 -0.001 -0.0135" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" />
+        </body>
+      </body>
+      <geom name="CM530_drawing" type="box" pos="-0.001 0 0.0096" size="0.042 0.0265 0.0126" mass="0.054" contype="0" conaffinity="0" rgba=".78 .80 .83 1" />
+      <geom name="LF_AX12A_hip" type="box" pos="0.051 0.06 0.001" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" quat="0.5 -0.5 0.5 -0.5" />
+      <geom name="LM_AX12A_hip" type="box" pos="0 0.069 0.001" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" quat="0.7071067812 -0.7071067812 0 0" />
+      <geom name="LR_AX12A_hip" type="box" pos="-0.051 0.06 0.001" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" quat="0.5 -0.5 -0.5 0.5" />
+      <geom name="RR_AX12A_hip" type="box" pos="-0.051 -0.06 0.001" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" quat="0.5 -0.5 -0.5 0.5" />
+      <geom name="RM_AX12A_hip" type="box" pos="-4.239249638e-18 -0.069 0.001" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" quat="1.110223025e-16 -1.110223025e-16 0.7071067812 -0.7071067812" />
+      <geom name="RF_AX12A_hip" type="box" pos="0.051 -0.06 0.001" size="0.016 0.02 0.025" mass="0.0546" contype="0" conaffinity="0" rgba="0.28 0.32 0.39 1" quat="0.5 -0.5 0.5 -0.5" />
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="LF_hip_servo" joint="LF_hip" />
+    <position name="LF_knee_servo" joint="LF_knee" />
+    <position name="LM_hip_servo" joint="LM_hip" />
+    <position name="LM_knee_servo" joint="LM_knee" />
+    <position name="LR_hip_servo" joint="LR_hip" />
+    <position name="LR_knee_servo" joint="LR_knee" />
+    <position name="RR_hip_servo" joint="RR_hip" />
+    <position name="RR_knee_servo" joint="RR_knee" />
+    <position name="RM_hip_servo" joint="RM_hip" />
+    <position name="RM_knee_servo" joint="RM_knee" />
+    <position name="RF_hip_servo" joint="RF_hip" />
+    <position name="RF_knee_servo" joint="RF_knee" />
+  </actuator>
+</mujoco>

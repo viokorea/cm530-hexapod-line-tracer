@@ -12,11 +12,13 @@ def coords(values, scale=1):
     return " ".join(f"{value * scale:.9g}" for value in values)
 
 
-def export(reference, output, home_knee_deg=0, skeleton=None):
+def export(reference, output, home_knee_deg=0, skeleton=None, *, robotis=False):
     output.mkdir(parents=True, exist_ok=True)
     meshes = output / "meshes"
     meshes.mkdir(exist_ok=True)
     version = "photo skeleton v10" if skeleton else "clearance v9"
+    if robotis:
+        version += " + ROBOTIS housings"
     robot = ET.Element("mujoco", model=f"Lab-01 CAD - {version} - HOME knee {home_knee_deg:g} deg")
     ET.SubElement(robot, "compiler", angle="degree", meshdir="meshes", inertiafromgeom="false")
     ET.SubElement(robot, "option", gravity="0 0 0")
@@ -66,7 +68,7 @@ def export(reference, output, home_knee_deg=0, skeleton=None):
         ET.SubElement(knee, "site", name=f"{leg}_contact_edge_center",
                       pos=coords((CONTACT_EDGE_X, 0, -KNEE_HEIGHT), 0.001), size="0.0015", rgba="0.3 0.6 0.8 0")
 
-    for part in assembly(reference, legs=legs).children:
+    for part in assembly(reference, legs=legs, robotis=robotis).children:
         parent, center, yaw = locations.get(part.name, (chassis, SOURCE_ORIGIN, 0))
         local = part.obj.translate(tuple(-axis for axis in center))
         if yaw:
@@ -78,7 +80,7 @@ def export(reference, output, home_knee_deg=0, skeleton=None):
         ET.SubElement(parent, "geom", name=label, type="mesh", mesh=label,
                       rgba=coords(part.color.toTuple()), contype="0", conaffinity="0")
 
-    target = output / "lab01-articulated.xml"
+    target = output / ("robotis-articulated.xml" if robotis else "lab01-articulated.xml")
     ET.indent(robot)
     ET.ElementTree(robot).write(target, encoding="utf-8")
     return target
@@ -90,7 +92,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--home-knee-deg", type=float, default=0)
     parser.add_argument("--home-skeleton", type=Path)
+    parser.add_argument("--robotis", action="store_true", help="use ROBOTIS shaft-centered AX-12A STEP and CM-530 drawing")
     args = parser.parse_args()
     if not -45 < args.home_knee_deg < 45:
         parser.error("HOME knee angle must be between -45 and +45 degrees")
-    print(export(args.motor_step, args.output, args.home_knee_deg, args.home_skeleton))
+    print(export(args.motor_step, args.output, args.home_knee_deg, args.home_skeleton, robotis=args.robotis))
