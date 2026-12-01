@@ -116,6 +116,10 @@ real_data/lab-02/
 - MuJoCo에서 실제 command sequence를 동일 timing과 초기조건으로 재생. body 및 link pose를 같은 좌표계·타임스탬프·측정가능 지표로 비교한다. 필요시 virtual tags를 동일 link transform에 배치하여 관측 파이프라인도 테스트한다.
 - 먼저 고정 후보를 비교하고 보정용 run으로 물리 파라미터 추정. 분리된 run의 궤적/위빙/추종/실패 및 보폭 민감도에서 검증한다. 반복 변동/계측 정밀도 기반 판정 기준을 fitting 전에 정한다. 단일 최적 물성 대신 필요시 ensemble 유지.
 
+## 구현 및 분석 상세 지침
+
+[LAB02_IMPLEMENTATION.md](LAB02_IMPLEMENTATION.md)를 방문 전 구현의 상세 실행 명세로 사용한다. 기존 lab-cal과 v16 검사 차이, 실제 측정 상태 재생과 자유 동역학 명령 재생의 구분, 기구학 → 액추에이터 → 접촉 동역학 → 독립 검증 순서, 영상과 로그의 통합 CLI 요구사항을 정의한다. 아래 기존 준비 항목과 함께 적용한다.
+
 ## 6. Codex 방문 전 구현 및 검증 요청
 
 1. 기존 collector/video/firmware 기능을 감사하고 사용 가능한 명령과 missing fields를 기록한다.
