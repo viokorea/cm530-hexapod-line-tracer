@@ -5,6 +5,18 @@ Goal: minimize real-world completion time while maintaining reliability with the
 ## Baseline
 Preserve main/v16, E0–E8 and checkpoints. See [STUDY.md](STUDY.md) for measured simulation results. E0 audit: 17/24, 71.57 s; E2+E4: 22/24, 47.53 s (success-conditioned median). E4 seed sensitivity and the motor-disturbance result remain limitations. These are not hardware results. E2 firmware is available as a separate build; validate it before deploying learned policies.
 
+## 현재 연구 우선순위 (2026-12-02)
+
+[가설 검증 중심 연구 방법론 및 현실 변수 레지스트리](RESEARCH_METHOD.md)를 현재 실행 계획으로 적용한다. 아래 기존 계획과 E0~E17의 기록은 보존하되, 충돌하는 우선순위는 이 절을 따른다.
+
+1. S0: 런타임 contact friction/condim, 모터와 펌웨어 타이밍 감사.
+2. S1: 사포 접촉 및 마찰 × 토크·속도 민감도 분석(H01/H03/H05).
+3. S2: CV 골격 v9/v10/비대칭 후보와 개루프·폐루프 위빙 분석(H02/H04).
+4. S3: 실측과 양립 가능한 물리 모델 ensemble 탐색, 다음 실측으로 가설 판별. 동일 명령으로 독립 반복 검증.
+5. S4: 검증된 범위에서 병목/Oracle/Ablation 분석과 제어 최적화. 대규모 PPO는 물리 모델의 목적별 검증과 평가 기준 확정 후 재개.
+
+다음 실측 전에는 S0~S3의 오프라인 분석에 계산 자원을 우선 배정한다. 기존 v16 및 안전 제약을 유지하며, 실측 전의 외란 범위나 모델 후보를 확정값으로 해석하지 않는다.
+
 ## 지금부터의 순서
 
 2026-12-01 기준으로 HOME 형상 초안, OpenCV 골격, v9/v10 간섭 검사, v16 실물 영상 비교와 두 시드 PPO 파일럿을 완료했다. CAD v10은 앞뒤 다리 방향을 상부 사진에 맞췄으며, 다리 방향을 바꾼 뒤에도 v16의 151개 샘플 자세에서 1mm³를 넘는 형상 겹침이 없었다. 실물 직선 영상은 약 14–32mm/s였고 v10의 개방루프 직진은 74mm/s였다. 비교 조건이 다르며 현재 모델의 시간과 속도를 실물 성능으로 환산하기 어렵다. 수집 상태와 실험 수치는 [Lab-01 점검](LAB01_E17.md)과 [OpenCV·학습 결과](LAB01_OPENCV.md)에 있다.
@@ -56,7 +68,7 @@ Collect synchronized commands, goal/present ticks, IR and external video pose; s
 ## Priority
 - P0 before lab: separate calibration firmware, serial collector, schemas, AprilTag print, video sync, instructions; build and synthetic smoke tests.
 - P1 lab: geometry, track, IR, servo response, open-loop motion, baseline synchronized logs/video.
-- P2 home: fit/validate model; GPU parity benchmark; E9/E10/E13/E15.
+- P2 home: S0–S3 simulator audit, contact/actuator sensitivity, geometry/weaving diagnosis and provisional system identification; GPU parity and E9/E10/E13/E15 follow S4 gates in RESEARCH_METHOD.md.
 - P3 lab: compare shortlisted candidates against v16. E11/E12/E14 are exploratory, not competition requirements.
 
 ## Live pose calibration prerequisite
