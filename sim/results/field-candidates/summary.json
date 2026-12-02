@@ -1,0 +1,822 @@
+{
+  "budget_s": 75.0,
+  "summary": [
+    {
+      "domain": "v10-reference",
+      "profile": "v16",
+      "trials": 12,
+      "finished": 12,
+      "outcomes": {
+        "finished": 12
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 100.0,
+      "penalized_mean_s": 27.03,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "v10-reference",
+      "profile": "v16-sweep",
+      "trials": 12,
+      "finished": 12,
+      "outcomes": {
+        "finished": 12
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 100.0,
+      "penalized_mean_s": 27.03,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "v10-reference",
+      "profile": "v16-land-retry",
+      "trials": 12,
+      "finished": 12,
+      "outcomes": {
+        "finished": 12
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 100.0,
+      "penalized_mean_s": 27.03,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "robotis-reference",
+      "profile": "v16",
+      "trials": 12,
+      "finished": 10,
+      "outcomes": {
+        "finished": 10,
+        "timeout": 2
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 93.2,
+      "penalized_mean_s": 33.14,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "robotis-reference",
+      "profile": "v16-sweep",
+      "trials": 12,
+      "finished": 10,
+      "outcomes": {
+        "finished": 10,
+        "timeout": 2
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 93.2,
+      "penalized_mean_s": 33.14,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "robotis-reference",
+      "profile": "v16-land-retry",
+      "trials": 12,
+      "finished": 10,
+      "outcomes": {
+        "finished": 10,
+        "timeout": 2
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 93.2,
+      "penalized_mean_s": 33.14,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "robotis-low-grip",
+      "profile": "v16",
+      "trials": 12,
+      "finished": 5,
+      "outcomes": {
+        "timeout": 7,
+        "finished": 5
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 96.3,
+      "penalized_mean_s": 73.35,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "robotis-low-grip",
+      "profile": "v16-sweep",
+      "trials": 12,
+      "finished": 5,
+      "outcomes": {
+        "timeout": 7,
+        "finished": 5
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 96.3,
+      "penalized_mean_s": 73.35,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "robotis-low-grip",
+      "profile": "v16-land-retry",
+      "trials": 12,
+      "finished": 5,
+      "outcomes": {
+        "timeout": 7,
+        "finished": 5
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 96.3,
+      "penalized_mean_s": 73.35,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "robotis-pad",
+      "profile": "v16",
+      "trials": 12,
+      "finished": 4,
+      "outcomes": {
+        "timeout": 8,
+        "finished": 4
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 97.6,
+      "penalized_mean_s": 74.14,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "robotis-pad",
+      "profile": "v16-sweep",
+      "trials": 12,
+      "finished": 4,
+      "outcomes": {
+        "timeout": 8,
+        "finished": 4
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 97.6,
+      "penalized_mean_s": 74.14,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "robotis-pad",
+      "profile": "v16-land-retry",
+      "trials": 12,
+      "finished": 4,
+      "outcomes": {
+        "timeout": 8,
+        "finished": 4
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 97.6,
+      "penalized_mean_s": 74.14,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "rf-lag",
+      "profile": "v16",
+      "trials": 12,
+      "finished": 12,
+      "outcomes": {
+        "finished": 12
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 100.0,
+      "penalized_mean_s": 34.05,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "rf-lag",
+      "profile": "v16-sweep",
+      "trials": 12,
+      "finished": 12,
+      "outcomes": {
+        "finished": 12
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 100.0,
+      "penalized_mean_s": 34.05,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "rf-lag",
+      "profile": "v16-land-retry",
+      "trials": 12,
+      "finished": 12,
+      "outcomes": {
+        "finished": 12
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 100.0,
+      "penalized_mean_s": 34.05,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "rf-severe-lag",
+      "profile": "v16",
+      "trials": 12,
+      "finished": 0,
+      "outcomes": {
+        "feedback_stop": 12
+      },
+      "stop_phases": {
+        "sweep": 12
+      },
+      "mean_progress_pct": 2.9,
+      "penalized_mean_s": 75.0,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "rf-severe-lag",
+      "profile": "v16-sweep",
+      "trials": 12,
+      "finished": 0,
+      "outcomes": {
+        "feedback_stop": 12
+      },
+      "stop_phases": {
+        "sweep": 12
+      },
+      "mean_progress_pct": 33.2,
+      "penalized_mean_s": 75.0,
+      "sweep_extra_passes": 116,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "rf-severe-lag",
+      "profile": "v16-land-retry",
+      "trials": 12,
+      "finished": 0,
+      "outcomes": {
+        "feedback_stop": 12
+      },
+      "stop_phases": {
+        "sweep": 12
+      },
+      "mean_progress_pct": 33.2,
+      "penalized_mean_s": 75.0,
+      "sweep_extra_passes": 116,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 0
+    },
+    {
+      "domain": "landing-write-drop",
+      "profile": "v16",
+      "trials": 12,
+      "finished": 0,
+      "outcomes": {
+        "feedback_stop": 12
+      },
+      "stop_phases": {
+        "land": 12
+      },
+      "mean_progress_pct": 4.6,
+      "penalized_mean_s": 75.0,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 12
+    },
+    {
+      "domain": "landing-write-drop",
+      "profile": "v16-sweep",
+      "trials": 12,
+      "finished": 0,
+      "outcomes": {
+        "feedback_stop": 12
+      },
+      "stop_phases": {
+        "land": 12
+      },
+      "mean_progress_pct": 4.6,
+      "penalized_mean_s": 75.0,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 12
+    },
+    {
+      "domain": "landing-write-drop",
+      "profile": "v16-land-retry",
+      "trials": 12,
+      "finished": 12,
+      "outcomes": {
+        "finished": 12
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 100.0,
+      "penalized_mean_s": 31.1,
+      "sweep_extra_passes": 0,
+      "land_resends": 12,
+      "land_resend_passes": 12,
+      "injected_landing_drops": 12
+    },
+    {
+      "domain": "combined",
+      "profile": "v16",
+      "trials": 12,
+      "finished": 0,
+      "outcomes": {
+        "feedback_stop": 12
+      },
+      "stop_phases": {
+        "land": 12
+      },
+      "mean_progress_pct": 4.8,
+      "penalized_mean_s": 75.0,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 12
+    },
+    {
+      "domain": "combined",
+      "profile": "v16-sweep",
+      "trials": 12,
+      "finished": 0,
+      "outcomes": {
+        "feedback_stop": 12
+      },
+      "stop_phases": {
+        "land": 12
+      },
+      "mean_progress_pct": 4.8,
+      "penalized_mean_s": 75.0,
+      "sweep_extra_passes": 0,
+      "land_resends": 0,
+      "land_resend_passes": 0,
+      "injected_landing_drops": 12
+    },
+    {
+      "domain": "combined",
+      "profile": "v16-land-retry",
+      "trials": 12,
+      "finished": 12,
+      "outcomes": {
+        "finished": 12
+      },
+      "stop_phases": {},
+      "mean_progress_pct": 100.0,
+      "penalized_mean_s": 34.24,
+      "sweep_extra_passes": 0,
+      "land_resends": 12,
+      "land_resend_passes": 12,
+      "injected_landing_drops": 12
+    }
+  ],
+  "video_proxy": [
+    {
+      "clip": "20261202_174329",
+      "frames": 91,
+      "sampling_s": 0.35,
+      "legs": {
+        "LF": {
+          "n": 86,
+          "half_span_deg": 16.25
+        },
+        "LM": {
+          "n": 80,
+          "half_span_deg": 17.24
+        },
+        "LR": {
+          "n": 82,
+          "half_span_deg": 17.52
+        },
+        "RR": {
+          "n": 74,
+          "half_span_deg": 16.02
+        },
+        "RM": {
+          "n": 52,
+          "half_span_deg": 16.89
+        },
+        "RF": {
+          "n": 83,
+          "half_span_deg": 17.94
+        }
+      }
+    },
+    {
+      "clip": "20261202_174413",
+      "frames": 80,
+      "sampling_s": 0.35,
+      "legs": {
+        "LF": {
+          "n": 64,
+          "half_span_deg": 15.86
+        },
+        "LM": {
+          "n": 37,
+          "half_span_deg": 15.61
+        },
+        "LR": {
+          "n": 37,
+          "half_span_deg": 14.75
+        },
+        "RR": {
+          "n": 64,
+          "half_span_deg": 15.99
+        },
+        "RM": {
+          "n": 68,
+          "half_span_deg": 15.3
+        },
+        "RF": {
+          "n": 75,
+          "half_span_deg": 16.03
+        }
+      }
+    }
+  ],
+  "replay": {
+    "commands": 166,
+    "pivots": 53,
+    "summary": [
+      {
+        "case": "v10-reference",
+        "profile": "v16",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.466756529971043,
+          "LM": 16.58958217988406,
+          "LR": 16.592377446970026,
+          "RR": 16.530150524148507,
+          "RM": 16.70960442293044,
+          "RF": 16.43119054333131
+        }
+      },
+      {
+        "case": "v10-reference",
+        "profile": "v16-sweep",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.466756529971043,
+          "LM": 16.58958217988406,
+          "LR": 16.592377446970026,
+          "RR": 16.530150524148507,
+          "RM": 16.70960442293044,
+          "RF": 16.43119054333131
+        }
+      },
+      {
+        "case": "v10-reference",
+        "profile": "v16-land-retry",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.466756529971043,
+          "LM": 16.58958217988406,
+          "LR": 16.592377446970026,
+          "RR": 16.530150524148507,
+          "RM": 16.70960442293044,
+          "RF": 16.43119054333131
+        }
+      },
+      {
+        "case": "robotis-reference",
+        "profile": "v16",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.47277979595043,
+          "LM": 16.601763913579163,
+          "LR": 16.63262210616846,
+          "RR": 16.507644795290677,
+          "RM": 16.636731279339816,
+          "RF": 16.430097383412413
+        }
+      },
+      {
+        "case": "robotis-reference",
+        "profile": "v16-sweep",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.47277979595043,
+          "LM": 16.601763913579163,
+          "LR": 16.63262210616846,
+          "RR": 16.507644795290677,
+          "RM": 16.636731279339816,
+          "RF": 16.430097383412413
+        }
+      },
+      {
+        "case": "robotis-reference",
+        "profile": "v16-land-retry",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.47277979595043,
+          "LM": 16.601763913579163,
+          "LR": 16.63262210616846,
+          "RR": 16.507644795290677,
+          "RM": 16.636731279339816,
+          "RF": 16.430097383412413
+        }
+      },
+      {
+        "case": "robotis-low-grip",
+        "profile": "v16",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.449602303186452,
+          "LM": 16.460215836724075,
+          "LR": 16.448822494459314,
+          "RR": 16.44451160182808,
+          "RM": 16.444570246835255,
+          "RF": 16.454850171692314
+        }
+      },
+      {
+        "case": "robotis-low-grip",
+        "profile": "v16-sweep",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.449602303186452,
+          "LM": 16.460215836724075,
+          "LR": 16.448822494459314,
+          "RR": 16.44451160182808,
+          "RM": 16.444570246835255,
+          "RF": 16.454850171692314
+        }
+      },
+      {
+        "case": "robotis-low-grip",
+        "profile": "v16-land-retry",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.449602303186452,
+          "LM": 16.460215836724075,
+          "LR": 16.448822494459314,
+          "RR": 16.44451160182808,
+          "RM": 16.444570246835255,
+          "RF": 16.454850171692314
+        }
+      },
+      {
+        "case": "robotis-pad",
+        "profile": "v16",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.458063754567988,
+          "LM": 16.47149536057497,
+          "LR": 16.45417477027086,
+          "RR": 16.44892225283703,
+          "RM": 16.455165437783435,
+          "RF": 16.459557801622218
+        }
+      },
+      {
+        "case": "robotis-pad",
+        "profile": "v16-sweep",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.458063754567988,
+          "LM": 16.47149536057497,
+          "LR": 16.45417477027086,
+          "RR": 16.44892225283703,
+          "RM": 16.455165437783435,
+          "RF": 16.459557801622218
+        }
+      },
+      {
+        "case": "robotis-pad",
+        "profile": "v16-land-retry",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.458063754567988,
+          "LM": 16.47149536057497,
+          "LR": 16.45417477027086,
+          "RR": 16.44892225283703,
+          "RM": 16.455165437783435,
+          "RF": 16.459557801622218
+        }
+      },
+      {
+        "case": "rf-0.50",
+        "profile": "v16",
+        "complete": 0,
+        "commands_median": 3.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {}
+      },
+      {
+        "case": "rf-0.50",
+        "profile": "v16-sweep",
+        "complete": 0,
+        "commands_median": 3.5,
+        "extra_passes": 8,
+        "hip_half_span_median": {
+          "LF": 16.712361899646886,
+          "LM": 16.616034069304305,
+          "LR": 16.721296794062965,
+          "RR": 16.495914467795735,
+          "RM": 16.78674887860373,
+          "RF": 16.52116733932398
+        }
+      },
+      {
+        "case": "rf-0.50",
+        "profile": "v16-land-retry",
+        "complete": 0,
+        "commands_median": 3.5,
+        "extra_passes": 8,
+        "hip_half_span_median": {
+          "LF": 16.712361899646886,
+          "LM": 16.616034069304305,
+          "LR": 16.721296794062965,
+          "RR": 16.495914467795735,
+          "RM": 16.78674887860373,
+          "RF": 16.52116733932398
+        }
+      },
+      {
+        "case": "rf-0.54",
+        "profile": "v16",
+        "complete": 0,
+        "commands_median": 3.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {}
+      },
+      {
+        "case": "rf-0.54",
+        "profile": "v16-sweep",
+        "complete": 1,
+        "commands_median": 18.0,
+        "extra_passes": 85,
+        "hip_half_span_median": {
+          "LF": 16.73237881894195,
+          "LM": 16.59477484216821,
+          "LR": 16.697216788510634,
+          "RR": 16.533199005021345,
+          "RM": 16.70097292912102,
+          "RF": 16.473906734553594
+        }
+      },
+      {
+        "case": "rf-0.54",
+        "profile": "v16-land-retry",
+        "complete": 1,
+        "commands_median": 18.0,
+        "extra_passes": 85,
+        "hip_half_span_median": {
+          "LF": 16.73237881894195,
+          "LM": 16.59477484216821,
+          "LR": 16.697216788510634,
+          "RR": 16.533199005021345,
+          "RM": 16.70097292912102,
+          "RF": 16.473906734553594
+        }
+      },
+      {
+        "case": "rf-0.58",
+        "profile": "v16",
+        "complete": 0,
+        "commands_median": 3.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {}
+      },
+      {
+        "case": "rf-0.58",
+        "profile": "v16-sweep",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 206,
+        "hip_half_span_median": {
+          "LF": 16.4718950672516,
+          "LM": 16.53786838794522,
+          "LR": 16.559306575789748,
+          "RR": 16.50220546119496,
+          "RM": 16.5932212713004,
+          "RF": 16.101396501982812
+        }
+      },
+      {
+        "case": "rf-0.58",
+        "profile": "v16-land-retry",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 206,
+        "hip_half_span_median": {
+          "LF": 16.4718950672516,
+          "LM": 16.53786838794522,
+          "LR": 16.559306575789748,
+          "RR": 16.50220546119496,
+          "RM": 16.5932212713004,
+          "RF": 16.101396501982812
+        }
+      },
+      {
+        "case": "rf-0.62",
+        "profile": "v16",
+        "complete": 0,
+        "commands_median": 4.0,
+        "extra_passes": 0,
+        "hip_half_span_median": {
+          "LF": 16.487912657264697,
+          "LM": 16.510751127452025,
+          "LR": 16.560681563190798,
+          "RR": 16.497777409431592,
+          "RM": 16.442159646988227,
+          "RF": 16.356206159361836
+        }
+      },
+      {
+        "case": "rf-0.62",
+        "profile": "v16-sweep",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 77,
+        "hip_half_span_median": {
+          "LF": 16.479349986748826,
+          "LM": 16.584796375415475,
+          "LR": 16.5546054338541,
+          "RR": 16.522433155721345,
+          "RM": 16.545279958125178,
+          "RF": 16.274541517882007
+        }
+      },
+      {
+        "case": "rf-0.62",
+        "profile": "v16-land-retry",
+        "complete": 4,
+        "commands_median": 166.0,
+        "extra_passes": 77,
+        "hip_half_span_median": {
+          "LF": 16.479349986748826,
+          "LM": 16.584796375415475,
+          "LR": 16.5546054338541,
+          "RR": 16.522433155721345,
+          "RM": 16.545279958125178,
+          "RF": 16.274541517882007
+        }
+      }
+    ],
+    "console_sha256": "882a25514a9663790b8fa51fa7658b10e544a8cb491af6896a168f6cca659c3e"
+  }
+}
