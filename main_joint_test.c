@@ -369,6 +369,8 @@ static void print_menu(void)
     TX("\r\nCM530 tripod track demo E2 CMA-ES\r\n");
 #elif defined(CM530_V16_AUTOSTART)
     TX("\r\nCM530 v16 video autostart: 10 s, START stops\r\n");
+#elif defined(CM530_V16_LAND_RETRY)
+    TX("CM530 v16 sweep/land retry\r\n");
 #elif defined(CM530_V16_SWEEP)
     TX("\r\nCM530 tripod track demo v16 sweep retry\r\n");
 #else
@@ -1428,7 +1430,12 @@ static int check_fast_pair(const Joint *left_joint, word left_goal, word *left_a
 {
     byte attempt;
 #ifdef CM530_V16_SWEEP
-    const byte attempts = phase[0] == 's' ? 5U : 3U;
+    const byte attempts = phase[0] == 's' ? 5U :
+#ifdef CM530_V16_LAND_RETRY
+                          (track_active && phase[0] == 'l' && phase[1] == 'a' ? 6U : 3U);
+#else
+                          3U;
+#endif
 #else
     const byte attempts = 3U;
 #endif
@@ -1453,11 +1460,29 @@ static int check_fast_pair(const Joint *left_joint, word left_goal, word *left_a
         if (left_error >= -WALK_JOINT_TOLERANCE && left_error <= WALK_JOINT_TOLERANCE &&
             right_error >= -WALK_JOINT_TOLERANCE && right_error <= WALK_JOINT_TOLERANCE) {
 #ifdef CM530_V16_SWEEP
+#ifdef CM530_V16_LAND_RETRY
+            if (attempt >= 3U && attempts == 6U)
+                TX("FAST land resend passed\r\n");
+            else
+#endif
             if (attempt >= 3U)
                 TX("FAST sweep extra retry passed\r\n");
 #endif
             return 1;
         }
+#ifdef CM530_V16_LAND_RETRY
+        if (attempt == 2U && attempts == 6U) {
+            delay_with_ir(1U, phase, 1);
+            if (track_stop)
+                return 0;
+            TX("FAST land resend ");
+            TX(phase);
+            TX("\r\n");
+            send_foot_targets(-1, 0);
+            delay_with_ir(WALK_LAND_WAIT_MS, phase, 1);
+            continue;
+        }
+#endif
         if (attempt + 1U < attempts)
             delay_with_ir(WALK_POSITION_RECHECK_MS, phase, 1);
     }

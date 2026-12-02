@@ -109,8 +109,10 @@ def build(sdk: Path, winarm: Path, output: Path, profile: str) -> None:
         main_source = project / "APP" / "src" / "main.c"
         if profile == "e2-cma":
             main_source.write_bytes(b"#define CM530_E2_CMA 1\n" + source.read_bytes())
-        elif profile in ("v16-sweep", "v16-autostart"):
+        elif profile in ("v16-sweep", "v16-autostart", "v16-land-retry"):
             defines = b"#define CM530_V16_SWEEP 1\n"
+            if profile == "v16-land-retry":
+                defines += b"#define CM530_V16_LAND_RETRY 1\n"
             if profile == "v16-autostart":
                 defines += b"#define CM530_V16_AUTOSTART 1\n"
             main_source.write_bytes(defines + source.read_bytes())
@@ -146,7 +148,7 @@ def main() -> None:
     parser.add_argument("--winarm", type=Path, help="Use an existing extracted WinARM directory")
     parser.add_argument("--cache", type=Path, default=Path(".deps"), help="Download cache directory")
     parser.add_argument("--output", type=Path, default=Path("dist"), help="Directory for the two output files")
-    parser.add_argument("--profile", choices=("v16", "v16-sweep", "v16-autostart", "e2-cma", "lab-cal", "lab-readonly", "lab02"), default="v16",
+    parser.add_argument("--profile", choices=("v16", "v16-sweep", "v16-autostart", "v16-land-retry", "e2-cma", "lab-cal", "lab-readonly", "lab02"), default="v16",
                         help="Select baseline, v16 sweep retry, fixed E2 gait, or a lab profile")
     args = parser.parse_args()
     if os.name != "nt":
