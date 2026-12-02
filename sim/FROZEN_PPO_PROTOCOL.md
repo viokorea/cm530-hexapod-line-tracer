@@ -1,0 +1,13 @@
+# Frozen-Twin PPO: preregistration
+
+2026-12-03. This round begins after user authorization. Fix the ROBOTIS Twin XML and the Lab-02 study manifests as inputs. The two Lab-02 clips and v16 console replay constrain body-relative thigh-motion amplitude. They do not provide a synchronized lab record for fitting friction or motor load. [Twin and scope](ROBOTIS_TWIN.md) · [Lab-02 field comparison](FIELD_CANDIDATES.md)
+
+| Comparison | Hypothesis and intervention | Control and weakening criterion |
+|---|---|---|
+| E9 vs E15 | FSM-free feed-forward navigation. A short fixed IR/action/phase history is input to both actors. Only E15's training critic sees simulator pose, line error, progress, velocity and curvature. | Same architecture, action map, PPO budget, seeds, starts, tripod and independent feedback gate. E15 needs more consistent finishes/recoveries in both seeds to support an advantage. No advantage from one fast finish. |
+| Residual vs v16 | A ±4 tick steering adjustment from the last two IR readings can improve ordinary follow without sacrificing recovery. | No learned stride, cadence or joint targets. Rest of v16 and the full feedback gate remain active. Gate residual out at corners, ambiguous/weak line, and reacquisition. Preserve the classical recovery history. |
+| Transfer | Ranking should persist across nominal, low-grip edge, pad contact, IR/RF disturbances, forced loss and a one-write landing interruption hypothesis. | Compare with v16-land-retry in every condition. Independent seeds and track scales; hairpin/mixed absent during training. A 75 s timeout penalty includes failures. Record abort type, stage and disturbance reach/recovery. |
+
+Budget 16,384 half-step decisions per seed and method, seeds 42 and 43, CPU PPO. Training uses straight/curve/corner/S-bend with random mirrors and scales, varied contact/IR and RF target rate, occasional forced loss and landing-write loss. Holdout uses four track types, four mirrored starts each, plus both combined and single-factor scenarios. Phases, servo command bounds and 10-tick checks mirror the field simulation harness. Its bus timing remains approximate.
+
+Before any hardware active trial, require both seeds to show at least baseline aggregate finishes, at least baseline forced-loss reaches and recoveries, no additional gate stops or falls, no deterioration of finishes on the two withheld course types, and at least 2% lower failure-penalized time or 10% lower lateral error over shared successful trials. Model artifacts can be exported for diagnostics even when no candidate qualifies. Hardware verification, command shadowing and v16 rollback remain required.

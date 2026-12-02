@@ -1,0 +1,963 @@
+{
+  "runs": {
+    "v16": {
+      "overall": {
+        "trials": 96,
+        "outcomes": {
+          "finished": 35,
+          "timeout": 37,
+          "recovery_exhausted": 24
+        },
+        "finished": 35,
+        "holdout_finished": 15,
+        "feedback_stops": 0,
+        "stop_phases": {},
+        "falls": 0,
+        "mean_completed_fraction": 0.743586194797259,
+        "forced_disturbance_reaches": 32,
+        "forced_disturbance_recoveries": 8,
+        "penalized_time_s": 62.211833333333026,
+        "median_finish_s": 36.800000000001226
+      },
+      "conditions": {
+        "nominal": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 11,
+            "timeout": 5
+          },
+          "finished": 11,
+          "holdout_finished": 4,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.9313841165698336,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 45.87825000000062,
+          "median_finish_s": 30.908000000003742
+        },
+        "low-grip": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7759514430996505,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 74.55474999999946,
+          "median_finish_s": 67.87599999999132
+        },
+        "pad": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.8212206158799943,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 74.69124999999963,
+          "median_finish_s": 70.05999999999399
+        },
+        "rf-noise": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 14,
+            "timeout": 2
+          },
+          "finished": 14,
+          "holdout_finished": 7,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.9823803090593015,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 44.81199999999919,
+          "median_finish_s": 36.70800000000128
+        },
+        "forced-loss": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 4,
+            "recovery_exhausted": 12
+          },
+          "finished": 4,
+          "holdout_finished": 2,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.474728895752041,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 4,
+          "penalized_time_s": 66.22349999999987,
+          "median_finish_s": 36.738000000001264
+        },
+        "combined": {
+          "trials": 16,
+          "outcomes": {
+            "recovery_exhausted": 12,
+            "finished": 4
+          },
+          "finished": 4,
+          "holdout_finished": 2,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.4758517884227326,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 4,
+          "penalized_time_s": 67.11124999999939,
+          "median_finish_s": 40.43799999999921
+        }
+      }
+    },
+    "e9-42": {
+      "overall": {
+        "trials": 96,
+        "outcomes": {
+          "timeout": 92,
+          "finished": 4
+        },
+        "finished": 4,
+        "holdout_finished": 0,
+        "feedback_stops": 0,
+        "stop_phases": {},
+        "falls": 0,
+        "mean_completed_fraction": 0.5588239312904685,
+        "forced_disturbance_reaches": 32,
+        "forced_disturbance_recoveries": 8,
+        "penalized_time_s": 73.14341666666657,
+        "median_finish_s": 27.575999999999354
+      },
+      "conditions": {
+        "nominal": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 16
+          },
+          "finished": 0,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.6086818296398783,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 75.0,
+          "median_finish_s": null
+        },
+        "low-grip": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.5085649573882288,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 73.50674999999958,
+          "median_finish_s": 51.1079999999933
+        },
+        "pad": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.4781505791992089,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 72.75824999999999,
+          "median_finish_s": 39.131999999999934
+        },
+        "rf-noise": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 14,
+            "finished": 2
+          },
+          "finished": 2,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.5783505991842939,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 67.59549999999984,
+          "median_finish_s": 15.76399999999874
+        },
+        "forced-loss": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 16
+          },
+          "finished": 0,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.6024128778725872,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 4,
+          "penalized_time_s": 75.0,
+          "median_finish_s": null
+        },
+        "combined": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 16
+          },
+          "finished": 0,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.5767827444586139,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 4,
+          "penalized_time_s": 75.0,
+          "median_finish_s": null
+        }
+      }
+    },
+    "e9-43": {
+      "overall": {
+        "trials": 96,
+        "outcomes": {
+          "finished": 18,
+          "timeout": 78
+        },
+        "finished": 18,
+        "holdout_finished": 0,
+        "feedback_stops": 0,
+        "stop_phases": {},
+        "falls": 0,
+        "mean_completed_fraction": 0.7359752488325564,
+        "forced_disturbance_reaches": 32,
+        "forced_disturbance_recoveries": 8,
+        "penalized_time_s": 68.50537499999915,
+        "median_finish_s": 25.198000000001834
+      },
+      "conditions": {
+        "nominal": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 4,
+            "timeout": 12
+          },
+          "finished": 4,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7232289400589891,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 61.043999999999954,
+          "median_finish_s": 19.333999999999875
+        },
+        "low-grip": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 4,
+            "timeout": 12
+          },
+          "finished": 4,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7215478270269242,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 71.42699999999701,
+          "median_finish_s": 61.189999999987705
+        },
+        "pad": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 4,
+            "timeout": 12
+          },
+          "finished": 4,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7132919641073439,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 72.95249999999751,
+          "median_finish_s": 66.97199999999022
+        },
+        "rf-noise": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 4,
+            "timeout": 12
+          },
+          "finished": 4,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.8079393863066461,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 61.834000000000216,
+          "median_finish_s": 22.508000000000937
+        },
+        "forced-loss": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7223211735489408,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 4,
+          "penalized_time_s": 71.77725000000008,
+          "median_finish_s": 23.436000000001247
+        },
+        "combined": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7275222019464944,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 4,
+          "penalized_time_s": 71.99750000000014,
+          "median_finish_s": 26.960000000002424
+        }
+      }
+    },
+    "e15-42": {
+      "overall": {
+        "trials": 96,
+        "outcomes": {
+          "finished": 13,
+          "timeout": 83
+        },
+        "finished": 13,
+        "holdout_finished": 1,
+        "feedback_stops": 0,
+        "stop_phases": {},
+        "falls": 0,
+        "mean_completed_fraction": 0.8057412955570475,
+        "forced_disturbance_reaches": 32,
+        "forced_disturbance_recoveries": 20,
+        "penalized_time_s": 69.8599583333329,
+        "median_finish_s": 23.076000000001127
+      },
+      "conditions": {
+        "nominal": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 2,
+            "timeout": 14
+          },
+          "finished": 2,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.8390848793415449,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 68.04349999999998,
+          "median_finish_s": 19.34799999999988
+        },
+        "low-grip": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 3,
+            "timeout": 13
+          },
+          "finished": 3,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7482206891504514,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 72.68649999999874,
+          "median_finish_s": 57.16399999998994
+        },
+        "pad": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 2,
+            "timeout": 14
+          },
+          "finished": 2,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7710817234854528,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 73.4067499999984,
+          "median_finish_s": 62.253999999987116
+        },
+        "rf-noise": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 3,
+            "timeout": 13
+          },
+          "finished": 3,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.8233217824025959,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 65.12150000000017,
+          "median_finish_s": 22.16000000000082
+        },
+        "forced-loss": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.8267261229591614,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 10,
+          "penalized_time_s": 71.43149999999996,
+          "median_finish_s": 17.9039999999994
+        },
+        "combined": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 14,
+            "finished": 2
+          },
+          "finished": 2,
+          "holdout_finished": 1,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.8260125760030793,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 10,
+          "penalized_time_s": 68.47000000000013,
+          "median_finish_s": 22.76000000000102
+        }
+      }
+    },
+    "e15-43": {
+      "overall": {
+        "trials": 96,
+        "outcomes": {
+          "timeout": 84,
+          "finished": 12
+        },
+        "finished": 12,
+        "holdout_finished": 0,
+        "feedback_stops": 0,
+        "stop_phases": {},
+        "falls": 0,
+        "mean_completed_fraction": 0.7631421636722551,
+        "forced_disturbance_reaches": 32,
+        "forced_disturbance_recoveries": 12,
+        "penalized_time_s": 71.76941666666576,
+        "median_finish_s": 60.45199999998812
+      },
+      "conditions": {
+        "nominal": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.8080032061617209,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 71.45849999999997,
+          "median_finish_s": 18.335999999999544
+        },
+        "low-grip": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 4,
+            "timeout": 12
+          },
+          "finished": 4,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.732040610655359,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 71.41799999999706,
+          "median_finish_s": 60.45199999998812
+        },
+        "pad": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 4,
+            "timeout": 12
+          },
+          "finished": 4,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7559029396599073,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 72.90699999999748,
+          "median_finish_s": 66.51799999998966
+        },
+        "rf-noise": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.8106071942350892,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 71.62125000000003,
+          "median_finish_s": 20.940000000000413
+        },
+        "forced-loss": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.734445853684741,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 8,
+          "penalized_time_s": 71.48824999999998,
+          "median_finish_s": 18.811999999999703
+        },
+        "combined": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7378531776367132,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 4,
+          "penalized_time_s": 71.72350000000006,
+          "median_finish_s": 22.57600000000096
+        }
+      }
+    },
+    "residual-42": {
+      "overall": {
+        "trials": 96,
+        "outcomes": {
+          "finished": 35,
+          "timeout": 37,
+          "recovery_exhausted": 24
+        },
+        "finished": 35,
+        "holdout_finished": 15,
+        "feedback_stops": 0,
+        "stop_phases": {},
+        "falls": 0,
+        "mean_completed_fraction": 0.743586194797259,
+        "forced_disturbance_reaches": 32,
+        "forced_disturbance_recoveries": 8,
+        "penalized_time_s": 62.211833333333026,
+        "median_finish_s": 36.800000000001226
+      },
+      "conditions": {
+        "nominal": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 11,
+            "timeout": 5
+          },
+          "finished": 11,
+          "holdout_finished": 4,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.9313841165698336,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 45.87825000000062,
+          "median_finish_s": 30.908000000003742
+        },
+        "low-grip": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7759514430996505,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 74.55474999999946,
+          "median_finish_s": 67.87599999999132
+        },
+        "pad": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.8212206158799943,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 74.69124999999963,
+          "median_finish_s": 70.05999999999399
+        },
+        "rf-noise": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 14,
+            "timeout": 2
+          },
+          "finished": 14,
+          "holdout_finished": 7,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.9823803090593015,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 44.81199999999919,
+          "median_finish_s": 36.70800000000128
+        },
+        "forced-loss": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 4,
+            "recovery_exhausted": 12
+          },
+          "finished": 4,
+          "holdout_finished": 2,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.474728895752041,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 4,
+          "penalized_time_s": 66.22349999999987,
+          "median_finish_s": 36.738000000001264
+        },
+        "combined": {
+          "trials": 16,
+          "outcomes": {
+            "recovery_exhausted": 12,
+            "finished": 4
+          },
+          "finished": 4,
+          "holdout_finished": 2,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.4758517884227326,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 4,
+          "penalized_time_s": 67.11124999999939,
+          "median_finish_s": 40.43799999999921
+        }
+      }
+    },
+    "residual-43": {
+      "overall": {
+        "trials": 96,
+        "outcomes": {
+          "finished": 45,
+          "timeout": 35,
+          "recovery_exhausted": 16
+        },
+        "finished": 45,
+        "holdout_finished": 22,
+        "feedback_stops": 0,
+        "stop_phases": {},
+        "falls": 0,
+        "mean_completed_fraction": 0.7983302363598819,
+        "forced_disturbance_reaches": 32,
+        "forced_disturbance_recoveries": 16,
+        "penalized_time_s": 59.75854166666621,
+        "median_finish_s": 36.93600000000115
+      },
+      "conditions": {
+        "nominal": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 13,
+            "timeout": 3
+          },
+          "finished": 13,
+          "holdout_finished": 8,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.9363546659647916,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 45.52524999999965,
+          "median_finish_s": 33.31600000000316
+        },
+        "low-grip": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 15,
+            "finished": 1
+          },
+          "finished": 1,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.7680737093633782,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 74.93724999999992,
+          "median_finish_s": 73.9959999999988
+        },
+        "pad": {
+          "trials": 16,
+          "outcomes": {
+            "timeout": 14,
+            "finished": 2
+          },
+          "finished": 2,
+          "holdout_finished": 0,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.8235131085550603,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 74.82549999999979,
+          "median_finish_s": 73.60399999999832
+        },
+        "rf-noise": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 14,
+            "timeout": 2
+          },
+          "finished": 14,
+          "holdout_finished": 7,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.9735908897105849,
+          "forced_disturbance_reaches": 0,
+          "forced_disturbance_recoveries": 0,
+          "penalized_time_s": 45.221499999998805,
+          "median_finish_s": 38.31400000000039
+        },
+        "forced-loss": {
+          "trials": 16,
+          "outcomes": {
+            "finished": 11,
+            "recovery_exhausted": 4,
+            "timeout": 1
+          },
+          "finished": 11,
+          "holdout_finished": 5,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.813294252557963,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 12,
+          "penalized_time_s": 49.8334999999998,
+          "median_finish_s": 35.484000000001956
+        },
+        "combined": {
+          "trials": 16,
+          "outcomes": {
+            "recovery_exhausted": 12,
+            "finished": 4
+          },
+          "finished": 4,
+          "holdout_finished": 2,
+          "feedback_stops": 0,
+          "stop_phases": {},
+          "falls": 0,
+          "mean_completed_fraction": 0.4751547920075131,
+          "forced_disturbance_reaches": 16,
+          "forced_disturbance_recoveries": 4,
+          "penalized_time_s": 68.20824999999925,
+          "median_finish_s": 41.92199999999839
+        }
+      }
+    }
+  },
+  "seed_screen": {
+    "e9-42": {
+      "screen_pass": false,
+      "checks": {
+        "finished": false,
+        "holdout_finished": false,
+        "forced_disturbance_reaches": true,
+        "forced_disturbance_recoveries": true,
+        "feedback_stops": true,
+        "falls": true,
+        "useful_improvement": false
+      },
+      "paired_finishes": 4,
+      "paired_error_ratio": 21.363853173764458,
+      "penalized_time_difference_s": 10.931583333333542
+    },
+    "e9-43": {
+      "screen_pass": false,
+      "checks": {
+        "finished": false,
+        "holdout_finished": false,
+        "forced_disturbance_reaches": true,
+        "forced_disturbance_recoveries": true,
+        "feedback_stops": true,
+        "falls": true,
+        "useful_improvement": false
+      },
+      "paired_finishes": 8,
+      "paired_error_ratio": 5.3873731904982955,
+      "penalized_time_difference_s": 6.293541666666123
+    },
+    "e15-42": {
+      "screen_pass": false,
+      "checks": {
+        "finished": false,
+        "holdout_finished": false,
+        "forced_disturbance_reaches": true,
+        "forced_disturbance_recoveries": true,
+        "feedback_stops": true,
+        "falls": true,
+        "useful_improvement": false
+      },
+      "paired_finishes": 5,
+      "paired_error_ratio": 20.021678570012828,
+      "penalized_time_difference_s": 7.648124999999872
+    },
+    "e15-43": {
+      "screen_pass": false,
+      "checks": {
+        "finished": false,
+        "holdout_finished": false,
+        "forced_disturbance_reaches": true,
+        "forced_disturbance_recoveries": true,
+        "feedback_stops": true,
+        "falls": true,
+        "useful_improvement": false
+      },
+      "paired_finishes": 3,
+      "paired_error_ratio": 5.608469890132901,
+      "penalized_time_difference_s": 9.557583333332737
+    },
+    "residual-42": {
+      "screen_pass": false,
+      "checks": {
+        "finished": true,
+        "holdout_finished": true,
+        "forced_disturbance_reaches": true,
+        "forced_disturbance_recoveries": true,
+        "feedback_stops": true,
+        "falls": true,
+        "useful_improvement": false
+      },
+      "paired_finishes": 35,
+      "paired_error_ratio": 1.0,
+      "penalized_time_difference_s": 0.0
+    },
+    "residual-43": {
+      "screen_pass": true,
+      "checks": {
+        "finished": true,
+        "holdout_finished": true,
+        "forced_disturbance_reaches": true,
+        "forced_disturbance_recoveries": true,
+        "feedback_stops": true,
+        "falls": true,
+        "useful_improvement": true
+      },
+      "paired_finishes": 26,
+      "paired_error_ratio": 0.7552665144699963,
+      "penalized_time_difference_s": -2.4532916666668143
+    }
+  },
+  "both_seeds_pass": {
+    "e9": false,
+    "e15": false,
+    "residual": false
+  }
+}
