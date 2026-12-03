@@ -1,0 +1,42 @@
+<section class="case" id="replay-overview" aria-labelledby="replay-title">
+  <h2 id="replay-title">복원 트랙에서 B 주행</h2>
+  <div class="overview-grid">
+    <figure>
+      <video controls preload="metadata" playsinline poster="records/b-track-preview.png"
+             src="records/b-track-replay.mp4" aria-label="B의 MuJoCo 한 바퀴 주행 영상">
+        <a href="records/b-track-replay.mp4">MuJoCo 재생 영상</a>
+      </video>
+      <figcaption>시뮬레이션 96.4초를 3배속 재생. 화면 아래에서 좌우 IR과 피벗·복귀 상태를 볼 수 있다.</figcaption>
+    </figure>
+    <aside aria-label="복원과 주행 결과">
+      <dl>
+        <dt>복원 코스</dt><dd>2.21m · 약 87° 코너 1개</dd>
+        <dt>영상 추정 테이프 폭</dt><dd>17.2mm</dd>
+        <dt>B · 22mm IR 간격 · 실제 폭 모델</dt><dd>10/12 완주</dd>
+        <dt>B · 29mm IR 간격 · 실제 폭 모델</dt><dd>8/12 완주</dd>
+      </dl>
+      <p class="links"><a href="records/b-track-replay.mp4" download>영상 저장</a><a href="records/track-geometry.json" download>트랙 좌표 JSON</a></p>
+    </aside>
+  </div>
+  <div class="overview-figures">
+    <a href="records/track-restored.png"><img loading="lazy" src="records/track-restored.png" alt="바닥 태그로 보정한 영상과 DJI 사진 위의 테이프 중심선"></a>
+    <a href="records/track-simulation-ir.png"><img loading="lazy" src="records/track-simulation-ir.png" alt="복원 코스에서의 시뮬 궤적과 실물·시뮬 IR 크기 분포"></a>
+  </div>
+  <p class="links"><a href="records/b-spin-ir.png">실물 회전 IR</a><a href="records/recorded-turn-replay.png">회전 재생 비교</a><a href="records/spin-ir-residuals.csv" download>샘플별 IR 차이 CSV</a><a href="records/track-simulations.json" download>복원 코스 96회 원본</a></p>
+</section>
+<section class="case" aria-labelledby="progress-title">
+  <h2 id="progress-title">현재 진행상황</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th scope="col">항목</th><th scope="col">확인한 결과</th><th scope="col">현재 상태</th></tr></thead>
+      <tbody>
+        <tr><td>실물 기준</td><td>센서 간격·각도 조정 후 완주 관찰. B는 HOME −12틱, 보폭 32틱, 70/70ms.</td><td>B 기준 랩타임 기록 대기</td></tr>
+        <tr><td>코스 복원</td><td>예전 영상 14프레임을 바닥 태그로 정사 투영. 2.21m 중심선과 코너 복원.</td><td>MuJoCo 주행 96회와 3D 재생 완료</td></tr>
+        <tr><td>센서 모델</td><td>양쪽이 강하게 읽은 비율은 실물 14.8%, 17mm 비교 모델 2.2%.</td><td>반사 영역·높이에 대한 실측 필요</td></tr>
+        <tr><td>회전·조향</td><td>11주기 실물 회전 추정 약 328°. 무응답 구간 14에서 10으로 줄여도 완주 개선 없음.</td><td>기존 B 조향 설정 유지</td></tr>
+        <tr><td>보행 최적화</td><td>극저 HOME과 긴 보폭에서 직진 전진량은 증가. 복귀와 트랙 완주는 B가 더 좋았음.</td><td>실물 비교 기준은 B</td></tr>
+        <tr><td>정책 학습</td><td>Residual PPO 일부 시드에서 개선. Non-FSM 출력층 진화는 독립 평가에서 완주 개선 없음.</td><td>이전 시뮬 결과와 체크포인트 보존</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 
 import numpy as np
@@ -68,11 +69,27 @@ class BenchmarkTests(unittest.TestCase):
     def test_adaptive_action_leaves_recovery_targets_and_gait_unchanged(self):
         gait = Gait()
         trial = Trial(Track(courses()["straight"]), gait, seed=100, cpg=True)
+        trial.follow_gait = replace(gait, lift_wait=.060)
         trial.readings = np.array([0, 0])
         trial.controller.last_direction = 1
         with patch.object(trial, "move", wraps=trial.move) as move:
             trial.step(20, adjustment=(8, 5, 0.88))
             move.assert_called_once_with(0, (-30, -30), gait, cpg=False)
+
+    def test_follow_limits_residual_and_corner_uses_separate_timing(self):
+        gait = Gait(stride=32)
+        trial = Trial(Track(courses()["straight"]), gait, seed=100)
+        trial.follow_gait = replace(gait, lift_wait=.060, land_wait=.065, sweep_settle=.015)
+        trial.controller.correction_limit = 12
+        trial.controller.corner_ticks = 48
+        with patch.object(trial, "move") as move, patch.object(trial, "record_motion"):
+            trial.readings = np.array([0, 45])
+            trial.step(20, adjustment=(4, 0, 1))
+            move.assert_called_once_with(0, (38, 14), trial.follow_gait, cpg=False)
+            move.reset_mock()
+            trial.readings = np.array([0, 45])
+            trial.step(20)
+            move.assert_called_once_with(0, (48, -48), gait, cpg=False)
 
 
 class ServoFitTests(unittest.TestCase):

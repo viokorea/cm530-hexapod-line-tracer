@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="CM-530 육족 보행의 실물·시뮬레이션 실험 기록">
+<title>CM-530 보행 실험 아카이브</title>
+<style>
+:root{color-scheme:dark;--base:#0c1318;--panel:#131c23;--line:#30434e;--text:#edf5f6;--dim:#aec1cb;--cyan:#7ce4df;--green:#b9e68d}
+*{box-sizing:border-box} body{margin:0;background:var(--base);color:var(--text);font:16px/1.65 system-ui,sans-serif}
+main,nav{width:min(1120px,calc(100% - 42px));margin:auto} nav{padding:21px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:9px;border-bottom:1px solid var(--line)}
+a{color:var(--cyan);text-underline-offset:.23em} .brand{color:var(--text);font-weight:750;text-decoration:none}
+header{padding:52px 0 32px;display:grid;grid-template-columns:1.5fr 1fr;gap:32px;align-items:end}
+h1{font-size:clamp(2.35rem,5vw,4.3rem);line-height:1.06;margin:0 0 18px;letter-spacing:-.065em}
+h2{font-size:1.35rem;line-height:1.3;letter-spacing:-.035em;margin:0 0 10px} p{margin:0 0 12px;color:var(--dim)}
+.active{border-left:3px solid var(--green);padding:14px 19px;background:#172322}
+.active strong{display:block;color:var(--green);font-size:1.1rem;margin-bottom:5px}
+.case{border:1px solid var(--line);background:var(--panel);padding:22px;margin:0 0 42px}
+.scroll{overflow:auto} table{width:100%;border-collapse:collapse;min-width:580px;font-variant-numeric:tabular-nums}
+td,th{padding:.6em .5em;border-bottom:1px solid var(--line);text-align:left} th{color:var(--dim);font-size:.9rem}
+tr:nth-child(even){background:#18242c} .links{display:flex;gap:16px;flex-wrap:wrap}
+.tools{display:flex;gap:14px;align-items:end;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.fields{display:flex;gap:9px;flex-wrap:wrap} label{display:grid;gap:2px;color:var(--dim);font-size:.9rem}
+input,select{background:#131f28;color:var(--text);padding:8px 10px;border:1px solid var(--line);border-radius:5px;font:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+#candidate-demo{width:min(900px,calc(100% - 24px));max-width:none;background:var(--panel);color:var(--text);border:1px solid var(--line);padding:18px}
+#candidate-demo::backdrop{background:#030a10cb} .demo-head,.demo-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.demo-head{justify-content:space-between} .demo-controls{margin:10px 0} .demo-scrub{flex:1;min-width:130px}
+#demo-track{width:100%;display:block;border-radius:4px} #demo-time{width:100%;padding:0;accent-color:var(--cyan)}
+[data-replay],#candidate-demo button{background:#203842;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:6px 10px;cursor:pointer;font:inherit;white-space:nowrap}
+#entries{display:grid;grid-template-columns:1fr 1fr;gap:15px} article{background:var(--panel);padding:19px;border:1px solid var(--line);min-width:0} article[hidden]{display:none}
+.tag{color:var(--green);font-size:.92rem;font-weight:650;margin-bottom:6px}
+.source{font-size:.9rem;overflow-wrap:anywhere} code{font-family:ui-monospace,monospace}
+details{border-top:1px solid var(--line);margin-top:13px;padding-top:9px} summary{cursor:pointer;color:var(--cyan)}
+pre{font: .88rem/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:38rem;overflow:auto;color:var(--dim)}
+footer{margin:30px 0;border-top:1px solid var(--line);padding-top:15px}.figures{margin-top:27px}
+.nav-links{display:flex;flex-wrap:wrap;gap:15px}
+.overview-grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(220px,1fr);gap:22px;align-items:start}
+.overview-grid video{display:block;width:100%;aspect-ratio:3/2;background:#0c1318;border-radius:5px}
+.overview-grid figure{margin:0}.overview-grid figcaption{color:var(--dim);font-size:.9rem;margin-top:8px}
+.overview-grid dl{margin:0}.overview-grid dt{color:var(--dim);font-size:.92rem}.overview-grid dd{margin:0 0 13px;font-weight:650}
+.overview-grid aside{border-left:1px solid var(--line);padding-left:16px}
+.overview-figures{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:18px 0}
+.overview-figures a{min-width:0}.overview-figures img{display:block;width:100%;background:#e5e8e9;border-radius:4px}
+@media(max-width:760px){.overview-grid,.overview-figures{grid-template-columns:1fr}.overview-grid aside{border-left:0;padding-left:0}}
+@media(max-width:690px){header,#entries{grid-template-columns:1fr}header{padding-top:28px;gap:16px}.case{padding:13px}main,nav{width:calc(100% - 26px)}input{width:min(54vw,260px)}}
+</style>
+</head>
+<body>
+<nav><a class="brand" href="./">CM-530 / 실험 기록</a><div class="nav-links"><!-- LOCAL_NAV --><a href="field.html">Lab-02 주행 대시보드</a></div></nav>
+<main>
+<header><div><h1>보행 실험<br>아카이브</h1><p>v16 기준 주행, 디지털 트윈, 정책 학습과 보행 최적화의 실험 기록.</p></div>
+<div class="active"><strong>현재 실물 비교 후보</strong><p>HOME 무릎 −12틱 · 보폭 32틱 · 70ms<br>기준 HOME에서 먼저 1랩을 재고 높이만 변경한다.</p></div></header>
+<!-- LOCAL_OVERVIEW -->
+<section class="case" aria-labelledby="candidate-title">
+<h2 id="candidate-title">최신 HOME 후보 비교</h2>
+<p>모든 행은 시뮬레이션 24회. 미완주는 75초로 계산했다.</p>
+<div class="scroll"><table><thead><tr><th>무릎 HOME Δ틱</th><th>보폭 틱</th><th>대기 ms</th><th>IR 중심 mm</th><th>완주</th><th>평균 초</th></tr></thead>
+<tbody><!-- HOME_ROWS --></tbody></table></div>
+<p class="links"><a href="records/home-candidates.json" download>후보별 JSON</a><a href="records/home-one-factor.json" download>단일 변수 대조 JSON</a></p>
+</section>
+<section aria-labelledby="archive-title">
+<div class="tools"><div><h2 id="archive-title">실험 이력</h2><p id="count" aria-live="polite"></p></div>
+<div class="fields"><label>검색<input id="query" type="search" placeholder="HOME, 오류, PPO"></label>
+<label>분류<select id="group"><option value="">전체</option><option>보행</option><option>학습</option><option>실물</option><option>모델</option></select></label></div></div>
+<div id="entries"><!-- EXPERIMENTS --></div>
+<p class="figures links"><a href="records/frozen-ppo.png">PPO 비교 그림</a><a href="records/offline-robustness.png">강건성 비교 그림</a><a href="records/s2-weaving.png">위빙 분석 그림</a><a href="records/frozen-ppo-summary.json" download>PPO 요약 JSON</a></p>
+</section>
+<footer><p>실물 주행 결과와 시뮬레이션 후보를 각각의 보고서에서 확인할 수 있다.</p></footer>
+</main>
+<script>
+const query = document.querySelector('#query');
+const group = document.querySelector('#group');
+const entries = Array.from(document.querySelectorAll('#entries article'));
+function update() {
+  const words = query.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  let count = 0;
+  for (const item of entries) {
+    const matches = words.every(word => item.textContent.toLowerCase().includes(word));
+    item.hidden = !(matches && (!group.value || item.dataset.group === group.value));
+    if (!item.hidden) count++;
+  }
+  document.querySelector('#count').textContent = count ? `실험 기록 ${count}건` : '조건과 일치하는 기록이 없습니다.';
+}
+query.addEventListener('input', update);
+group.addEventListener('change', update);
+update();
+</script>
+</body>
+</html>

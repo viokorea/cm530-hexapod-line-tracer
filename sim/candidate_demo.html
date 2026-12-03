@@ -1,0 +1,18 @@
+<dialog id="candidate-demo" aria-labelledby="demo-title">
+  <div class="demo-head">
+    <h2 id="demo-title">주행 데모</h2>
+    <form method="dialog"><button type="submit" autofocus>닫기</button></form>
+  </div>
+  <p id="demo-result"></p>
+  <canvas id="demo-track" width="850" height="460" role="img" aria-label="복원 트랙 위 로봇의 주행 궤적"></canvas>
+  <div class="demo-controls">
+    <button id="demo-play" type="button">일시 정지</button>
+    <label>방향<select id="demo-direction"><option value="0">정방향</option><option value="1">역방향</option></select></label>
+    <label>재생 속도<select id="demo-speed"><option value="1">1배</option><option value="4">4배</option><option value="8" selected>8배</option></select></label>
+    <label class="demo-scrub">시뮬레이션 시간<input id="demo-time" type="range" min="0" max="150" step="0.1"></label>
+    <output id="demo-clock"></output>
+  </div>
+  <p>명목 조건 · 시드 1511 · 테이프 17.2mm. 청록색 선은 로봇 중심의 이동 경로입니다.</p>
+</dialog>
+<script type="application/json" id="candidate-demo-data"><!-- REPLAYS --></script>
+<script src="records/candidate_demo.js"></script>

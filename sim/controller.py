@@ -52,6 +52,13 @@ class SweepHint:
 
 
 class LineController:
+    steering_deadband = 14
+    direction_threshold = 18
+    edge_dark = 32
+    edge_light = 16
+    correction_limit = 18
+    corner_ticks = 56
+
     def __init__(self, stride, derivative_gain=0.0):
         self.stride = stride
         self.derivative_gain = derivative_gain
@@ -74,7 +81,7 @@ class LineController:
         self.last_direction = direction
         self.correction = 0
         self.previous_error = None
-        return "corner", (56 * direction, -56 * direction)
+        return "corner", (self.corner_ticks * direction, -self.corner_ticks * direction)
 
     def recover(self, direction):
         self.previous_edge = 0
@@ -96,7 +103,7 @@ class LineController:
             return self.recover(sweep_hint or self.last_direction)
 
         self.search_steps = 0
-        edge = side(left, right, 32, 16)
+        edge = side(left, right, self.edge_dark, self.edge_light)
         confirmed_corner = edge and edge in (self.previous_edge, sweep_hint)
         self.previous_edge = edge
         if confirmed_corner:
@@ -106,18 +113,18 @@ class LineController:
 
         self.corner_steps = 0
         error = int(right - left)
-        if abs(error) >= 18:
+        if abs(error) >= self.direction_threshold:
             self.last_direction = 1 if error > 0 else -1
             if self.correction * self.last_direction < 0:
                 self.correction = 0
-        if abs(error) <= 14:
+        if abs(error) <= self.steering_deadband:
             self.correction = 0
             target = 0
         else:
             change = 0 if self.previous_error is None else error - self.previous_error
             target = int(error * 2 / 3 + self.derivative_gain * change)
         self.previous_error = error
-        target = max(-18, min(18, target))
+        target = max(-self.correction_limit, min(self.correction_limit, target))
         self.correction = max(self.correction - 12, min(self.correction + 12, target))
         stride = self.stride - (6 if abs(error) >= 24 else 0)
         self.last_travel = (stride + self.correction, stride - self.correction)

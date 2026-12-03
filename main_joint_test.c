@@ -1,5 +1,25 @@
 /* CM-530 front-left joint and IR check, based on the Week 12 sample. */
 #include "stm32f10x_lib.h"
+#ifndef CM530_LAP_CANDIDATE
+#define CM530_LAP_HOME_OFFSET 0
+#define CM530_LAP_STRIDE 32
+#define CM530_LAP_LIFT_WAIT_MS 70
+#define CM530_LAP_LAND_WAIT_MS 70
+#endif
+#ifdef CM530_V16_RESIDUAL
+#include "v16_residual_43.inc"
+#if CM530_LAP_STRIDE > 34
+#define CM530_LAP_STRIDE_MAX CM530_LAP_STRIDE
+#else
+#define CM530_LAP_STRIDE_MAX 34
+#endif
+static int track_residual_ready;
+static int track_residual_previous[2];
+static int track_residual_enabled = 1;
+static int track_trial_stride = CM530_LAP_STRIDE;
+static int track_trial_lift_ms = CM530_LAP_LIFT_WAIT_MS;
+static int track_trial_land_ms = CM530_LAP_LAND_WAIT_MS;
+#endif
 #define word u16
 #define byte u8
 #define TX TxDString_PC
@@ -49,10 +69,43 @@
 #define TRACK_SAMPLES 7U
 #define TRACK_SAMPLE_GAP_MS 8U
 #define TRACK_MIN_ADC_BAND 12U
-#define TRACK_WHITE_I 466
-#define TRACK_WHITE_IV 454
-#define TRACK_DARK_I 247
-#define TRACK_DARK_IV 267
+#define DEFAULT_TRACK_WHITE_I 466
+#define DEFAULT_TRACK_WHITE_IV 454
+#define DEFAULT_TRACK_DARK_I 247
+#define DEFAULT_TRACK_DARK_IV 267
+#ifdef CM530_V16_RESIDUAL
+#if defined(CM530_LAP_FINAL_IR)
+/* Calibration measured on the lowered B HOME. */
+static word track_white_I = 323U;
+static word track_white_IV = 309U;
+static word track_dark_I = 217U;
+static word track_dark_IV = 180U;
+#elif defined(CM530_LAP_CANDIDATE)
+/* Calibration after widening and tilting the IR mount. */
+static word track_white_I = 329U;
+static word track_white_IV = 308U;
+static word track_dark_I = 219U;
+static word track_dark_IV = 167U;
+#else
+/* Stationary calibration with the fixed sensor mount, 2026-12-03. */
+static word track_white_I = 298U;
+static word track_white_IV = 264U;
+static word track_dark_I = 158U;
+static word track_dark_IV = 179U;
+#endif
+static word pending_white_I;
+static word pending_white_IV;
+static int pending_white_ready;
+#define TRACK_WHITE_I track_white_I
+#define TRACK_WHITE_IV track_white_IV
+#define TRACK_DARK_I track_dark_I
+#define TRACK_DARK_IV track_dark_IV
+#else
+#define TRACK_WHITE_I DEFAULT_TRACK_WHITE_I
+#define TRACK_WHITE_IV DEFAULT_TRACK_WHITE_IV
+#define TRACK_DARK_I DEFAULT_TRACK_DARK_I
+#define TRACK_DARK_IV DEFAULT_TRACK_DARK_IV
+#endif
 #define TRACK_LINE_MIN 13
 #define TRACK_REACQUIRE_MIN 23
 #define TRACK_DEADBAND 14
@@ -152,6 +205,12 @@ static int initialize_stance(const word positions[]);
 static void step_once(int left_travel, int right_travel);
 static void run_track(void);
 static void track_read_motion_hint(void);
+#ifdef CM530_LAP_IR_SPIN
+static void run_ir_spin(int direction);
+#endif
+#ifdef CM530_V16_RESIDUAL
+static void track_calibrate_ir(int white);
+#endif
 
 typedef struct {
     byte id;
@@ -188,8 +247,9 @@ static int home_saved = 1;
 /* Standing pose averaged with its mirror. Hip ticks reflect about 512;
  * knee ticks use the same direction on both sides. Hip, then knee per leg. */
 static word home_positions[2U * LEG_COUNT] = {
-    661U, 470U, 515U, 464U, 379U, 470U,
-    645U, 470U, 509U, 464U, 363U, 470U
+    661U, 470 + CM530_LAP_HOME_OFFSET, 515U, 464 + CM530_LAP_HOME_OFFSET,
+    379U, 470 + CM530_LAP_HOME_OFFSET, 645U, 470 + CM530_LAP_HOME_OFFSET,
+    509U, 464 + CM530_LAP_HOME_OFFSET, 363U, 470 + CM530_LAP_HOME_OFFSET
 };
 static int importing_home;
 static byte imported_home_count;
@@ -214,6 +274,13 @@ static int track_last_right_travel;
 static int track_previous_edge_side;
 static int track_motion_hint;
 static int track_watch_motion;
+#ifdef CM530_LAP_IR_SPIN
+#define IR_SPIN_CYCLES 13U
+static int ir_spin_active;
+static int recent_pivot_direction;
+static byte recent_pivot_steps;
+static int confirm_reverse_pivot;
+#endif
 #ifdef CM530_V16_AUTOSTART
 #define AUTO_START_BUTTON GPIO_Pin_3
 #define AUTO_START_DELAY_MS 10000U
@@ -367,6 +434,32 @@ static void print_menu(void)
     TX("\r\nCM530 lab-cal protocol 1\r\n");
 #elif defined(CM530_E2_CMA)
     TX("\r\nCM530 tripod track demo E2 CMA-ES\r\n");
+#elif defined(CM530_V16_RESIDUAL)
+    TX("CM530 v16 sweep/land retry + residual PPO seed 43\r\n");
+#ifdef CM530_LAP_CANDIDATE
+    TX("Lap candidate " CM530_LAP_CANDIDATE "\r\n");
+#endif
+#ifdef CM530_V16_AUTOSTART
+    TX("Autostart: wait 10 s, move to home, then follow line. START stops.\r\n");
+#endif
+    TX("z toggles PPO; [ or ] changes follow stride (26-");
+    TXD(CM530_LAP_STRIDE_MAX);
+    TX(" ticks)\r\n");
+    TX("u or v changes lift/land wait (60-70 ms)\r\n");
+    TX("j captures white IR; m captures black IR and applies calibration until reset\r\n");
+#ifdef CM530_LAP_IR_SPIN
+    TX("d/D: record IR during one approximate turn CW/CCW; q stops\r\n");
+    TX("f toggles reverse-pivot confirmation (default OFF)\r\n");
+#endif
+    TX("IR active WHITE I/IV=");
+    TXD(track_white_I);
+    TX("/");
+    TXD(track_white_IV);
+    TX(" BLACK I/IV=");
+    TXD(track_dark_I);
+    TX("/");
+    TXD(track_dark_IV);
+    TX("\r\n");
 #elif defined(CM530_V16_AUTOSTART)
     TX("\r\nCM530 v16 video autostart: 10 s, START stops\r\n");
 #elif defined(CM530_V16_LAND_RETRY)
@@ -619,9 +712,56 @@ int main(void)
         case 'r':
             step_once(-HIP_TRAVEL, HIP_TRAVEL);
             break;
+#ifdef CM530_LAP_IR_SPIN
+        case 'd':
+        case 'D':
+            run_ir_spin(key == 'd' ? 1 : -1);
+            break;
+        case 'f':
+            confirm_reverse_pivot = !confirm_reverse_pivot;
+            TX(confirm_reverse_pivot ? "Reverse pivot confirmation ON\r\n" :
+                                       "Reverse pivot confirmation OFF\r\n");
+            break;
+#endif
         case 'g':
             run_track();
             break;
+#ifdef CM530_V16_RESIDUAL
+        case 'j':
+        case 'm':
+            track_calibrate_ir(key == 'j');
+            break;
+        case 'z':
+            track_residual_enabled = !track_residual_enabled;
+            TX(track_residual_enabled ? "PPO ON\r\n" : "PPO OFF\r\n");
+            break;
+        case '[':
+        case ']':
+            if (key == '[' && track_trial_stride > 26)
+                track_trial_stride -= 2;
+            if (key == ']' && track_trial_stride < CM530_LAP_STRIDE_MAX)
+                track_trial_stride += 2;
+            TX("Follow stride ");
+            TXD((word)track_trial_stride);
+            TX("\r\n");
+            break;
+        case 'u':
+        case 'v':
+            if (key == 'u' && track_trial_lift_ms > 60 && track_trial_land_ms > 60) {
+                track_trial_lift_ms -= 5;
+                track_trial_land_ms -= 5;
+            }
+            if (key == 'v' && track_trial_lift_ms < 70 && track_trial_land_ms < 70) {
+                track_trial_lift_ms += 5;
+                track_trial_land_ms += 5;
+            }
+            TX("Lift/land wait ms ");
+            TXD((word)track_trial_lift_ms);
+            TX("/");
+            TXD((word)track_trial_land_ms);
+            TX("\r\n");
+            break;
+#endif
         case 'y':
             track_sensor_order = -track_sensor_order;
             TX(track_sensor_order > 0 ? "Left IR = I; right IR = IV.\r\n" :
@@ -1218,6 +1358,55 @@ static int track_darkness(word value, int white, int dark)
     return darkness;
 }
 
+#ifdef CM530_V16_RESIDUAL
+static void track_calibrate_ir(int white)
+{
+    word samples_I[TRACK_SAMPLES];
+    word samples_IV[TRACK_SAMPLES];
+    word sample_I;
+    word sample_IV;
+    byte i;
+
+    if (!stance_ready) {
+        TX("Move to saved home with o first.\r\n");
+        return;
+    }
+    if (!white && !pending_white_ready) {
+        TX("Put both IR on white and press j first.\r\n");
+        return;
+    }
+    for (i = 0U; i < TRACK_SAMPLES; ++i) {
+        mDelay(TRACK_SAMPLE_GAP_MS);
+        IR_Read();
+        samples_I[i] = IR_1;
+        samples_IV[i] = IR_4;
+    }
+    sample_I = track_filtered_raw(samples_I);
+    sample_IV = track_filtered_raw(samples_IV);
+    TX(white ? "WHITE I/IV=" : "BLACK I/IV=");
+    TXD(sample_I);
+    TX("/");
+    TXD(sample_IV);
+    TX("\r\n");
+    if (white) {
+        pending_white_I = sample_I;
+        pending_white_IV = sample_IV;
+        pending_white_ready = 1;
+        TX("Put both IR on black and press m.\r\n");
+    } else if (pending_white_I >= sample_I + 2U * TRACK_MIN_ADC_BAND &&
+               pending_white_IV >= sample_IV + 2U * TRACK_MIN_ADC_BAND) {
+        track_white_I = pending_white_I;
+        track_white_IV = pending_white_IV;
+        track_dark_I = sample_I;
+        track_dark_IV = sample_IV;
+        pending_white_ready = 0;
+        TX("IR calibration applied until reset.\r\n");
+    } else {
+        TX("IR calibration rejected. Need at least 24 ADC counts from black to white on each port.\r\n");
+    }
+}
+#endif
+
 static int track_side(int darkness_I, int darkness_IV, int dark_floor, int light_ceiling)
 {
     if (darkness_I >= dark_floor && darkness_IV <= light_ceiling)
@@ -1270,6 +1459,10 @@ static int track_pivot(int direction, int *left_travel, int *right_travel)
     }
 
     ++track_corner_steps;
+#ifdef CM530_LAP_IR_SPIN
+    recent_pivot_direction = direction;
+    recent_pivot_steps = 3U;
+#endif
     track_last_direction = direction;
     track_previous_correction = 0;
     *left_travel = direction * TRACK_CORNER_TRAVEL;
@@ -1332,9 +1525,22 @@ static int track_pick_stride(int *left_travel, int *right_travel)
     int edge_side;
     int confirmed_corner;
     int stride;
+    int corner_hint = track_motion_hint;
     int line_min = track_search_steps > 0U ? TRACK_REACQUIRE_MIN : TRACK_LINE_MIN;
     byte attempt;
     byte i;
+#ifdef CM530_V16_RESIDUAL
+    int observation[4];
+    int residual_allowed;
+    int corrected;
+#endif
+#ifdef CM530_LAP_IR_SPIN
+    if (confirm_reverse_pivot && recent_pivot_steps) {
+        if (corner_hint == -recent_pivot_direction)
+            corner_hint = 0;
+        --recent_pivot_steps;
+    }
+#endif
 
     /* Sample with all feet down. Retry once before declaring the line lost. */
     for (attempt = 0U; attempt < 2U; ++attempt) {
@@ -1365,6 +1571,20 @@ static int track_pick_stride(int *left_travel, int *right_travel)
     TXD((word)darkness_I);
     TX("/");
     TXD((word)darkness_IV);
+#ifdef CM530_V16_RESIDUAL
+    residual_allowed = track_residual_enabled && !track_search_steps && !track_corner_steps && !track_motion_hint
+                       && (darkness_I >= 25 || darkness_IV >= 25)
+                       && darkness_IV - darkness_I >= -22 && darkness_IV - darkness_I <= 22;
+    if (track_residual_enabled) {
+        observation[2] = track_sensor_order < 0 ? darkness_IV : darkness_I;
+        observation[3] = track_sensor_order < 0 ? darkness_I : darkness_IV;
+        observation[0] = track_residual_ready ? track_residual_previous[0] : observation[2];
+        observation[1] = track_residual_ready ? track_residual_previous[1] : observation[3];
+        track_residual_previous[0] = observation[2];
+        track_residual_previous[1] = observation[3];
+        track_residual_ready = 1;
+    }
+#endif
     if (attempt == 2U) {
         int direction = track_motion_hint != 0 ? track_motion_hint : track_last_direction;
         track_previous_edge_side = 0;
@@ -1378,13 +1598,13 @@ static int track_pick_stride(int *left_travel, int *right_travel)
     edge_side = track_side(darkness_I, darkness_IV, TRACK_EDGE_DARK, TRACK_EDGE_LIGHT);
     confirmed_corner = edge_side != 0 &&
                        (edge_side == track_previous_edge_side ||
-                        edge_side == track_motion_hint);
+                        edge_side == corner_hint);
     track_previous_edge_side = edge_side;
     if (confirmed_corner)
         return track_pivot(edge_side, left_travel, right_travel);
 
-    if (track_motion_hint != 0 && darkness_I < TRACK_WEAK_LINE && darkness_IV < TRACK_WEAK_LINE)
-        return track_pivot(track_motion_hint, left_travel, right_travel);
+    if (corner_hint != 0 && darkness_I < TRACK_WEAK_LINE && darkness_IV < TRACK_WEAK_LINE)
+        return track_pivot(corner_hint, left_travel, right_travel);
 
     if (track_corner_steps > 0U)
         TX(" REACQUIRED");
@@ -1410,11 +1630,27 @@ static int track_pick_stride(int *left_travel, int *right_travel)
     if (correction < track_previous_correction - 12)
         correction = track_previous_correction - 12;
     track_previous_correction = correction;
+#ifdef CM530_V16_RESIDUAL
+    stride = (error >= 24 || error <= -24) ? track_trial_stride - 6 : track_trial_stride;
+#else
     stride = (error >= 24 || error <= -24) ? TRACK_TRAVEL - 6 : TRACK_TRAVEL;
+#endif
     *left_travel = stride + correction;
     *right_travel = stride - correction;
     track_last_left_travel = *left_travel;
     track_last_right_travel = *right_travel;
+#ifdef CM530_V16_RESIDUAL
+    /* Keep the classical stride in recovery memory and apply the residual to follow only. */
+    if (residual_allowed) {
+        corrected = correction + track_residual_ticks(observation);
+        if (corrected > TRACK_MAX_CORRECTION)
+            corrected = TRACK_MAX_CORRECTION;
+        if (corrected < -TRACK_MAX_CORRECTION)
+            corrected = -TRACK_MAX_CORRECTION;
+        *left_travel = stride + corrected;
+        *right_travel = stride - corrected;
+    }
+#endif
 
     TX(" stride L/R=");
     TXD((word)*left_travel);
@@ -1532,6 +1768,12 @@ static void step_once(int left_travel, int right_travel)
     int lift_amount = walking ? WALK_KNEE_LIFT : KNEE_LIFT;
     u32 lift_wait = walking ? WALK_LIFT_WAIT_MS : LIFT_WAIT_MS;
     u32 land_wait = walking ? WALK_LAND_WAIT_MS : LAND_WAIT_MS;
+#ifdef CM530_V16_RESIDUAL
+    if (track_active) {
+        lift_wait = (u32)track_trial_lift_ms;
+        land_wait = (u32)track_trial_land_ms;
+    }
+#endif
     if (!stance_ready) {
         TX("Move to saved home with o or teach a standing pose with n first.\r\n");
         return;
@@ -1566,6 +1808,10 @@ static void step_once(int left_travel, int right_travel)
     ir_position = "unmarked";
     ir_motion = track_active ? "line_follow" :
                 walking ? "walk" : (left_travel > 0 ? "turn_cw" : "turn_ccw");
+#ifdef CM530_LAP_IR_SPIN
+    if (ir_spin_active)
+        ir_motion = left_travel > 0 ? "turn_cw" : "turn_ccw";
+#endif
     for (tripod = 0U; tripod < 2U; ++tripod) {
         /* Monitor LF for tripod A and RF (including ID 2) for tripod B. */
         byte monitor = tripod == 0U ? 0U : 5U;
@@ -1582,7 +1828,11 @@ static void step_once(int left_travel, int right_travel)
             break;
         }
 #endif
-        if (track_active && !track_pick_stride(&left_travel, &right_travel)) {
+        if (track_active
+#ifdef CM530_LAP_IR_SPIN
+            && !ir_spin_active
+#endif
+            && !track_pick_stride(&left_travel, &right_travel)) {
 #ifdef CM530_LAB02
             lab02_motion_fault(3);
 #endif
@@ -1722,6 +1972,38 @@ static void step_once(int left_travel, int right_travel)
     }
 }
 
+#ifdef CM530_LAP_IR_SPIN
+static void run_ir_spin(int direction)
+{
+    byte completed = 0U;
+    if (!stance_ready) {
+        TX("Move to saved home with o first.\r\n");
+        return;
+    }
+
+    ir_spin_active = 1;
+    track_active = 1;
+    track_stop = 0;
+    TX(direction > 0 ? "IR SPIN start CW; planned cycles " :
+                       "IR SPIN start CCW; planned cycles ");
+    TXD(IR_SPIN_CYCLES);
+    TX("\r\n");
+    ir_logging = 0;
+    (void)ir_capture_key('s');
+    while (completed < IR_SPIN_CYCLES && !track_stop && stance_ready) {
+        step_once(direction * TRACK_CORNER_TRAVEL, -direction * TRACK_CORNER_TRAVEL);
+        if (!track_stop && stance_ready)
+            ++completed;
+    }
+    (void)ir_capture_key('x');
+    ir_spin_active = 0;
+    track_active = 0;
+    TX("IR SPIN cycles completed ");
+    TXD(completed);
+    TX("\r\n");
+}
+#endif
+
 static void run_track(void)
 {
     if (!stance_ready) {
@@ -1737,6 +2019,25 @@ static void run_track(void)
     track_last_right_travel = TRACK_TRAVEL;
     track_previous_edge_side = 0;
     track_motion_hint = 0;
+#ifdef CM530_LAP_IR_SPIN
+    recent_pivot_steps = 0U;
+#endif
+#ifdef CM530_V16_RESIDUAL
+    track_residual_ready = 0;
+    track_last_left_travel = track_trial_stride;
+    track_last_right_travel = track_trial_stride;
+    TX(track_residual_enabled ? "PPO ON" : "PPO OFF");
+#ifdef CM530_LAP_IR_SPIN
+    TX(confirm_reverse_pivot ? " reverse confirm ON" : " reverse confirm OFF");
+#endif
+    TX(" follow stride ");
+    TXD((word)track_trial_stride);
+    TX(" lift/land ms ");
+    TXD((word)track_trial_lift_ms);
+    TX("/");
+    TXD((word)track_trial_land_ms);
+    TX("\r\n");
+#endif
     track_stop = 0;
     track_active = 1;
     TX("Line demo started. Press q to stop.\r\n");

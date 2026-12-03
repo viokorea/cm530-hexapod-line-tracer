@@ -13,6 +13,21 @@ from zipfile import ZipFile
 
 
 ROBOTIS_DOWNLOADS = "https://robotis.s3.ap-northeast-2.amazonaws.com/support"
+LAP_PROFILES = {
+    "lap-base": (0, 32, 70, 70),
+    "lap-low-home": (-12, 32, 70, 70),
+    "lap-fast": (0, 30, 60, 65),
+    "lap-low-home-final": (-12, 32, 70, 70),
+    "lap-low-long": (-28, 36, 70, 65),
+    "lap-extreme-116": (-116, 36, 70, 65),
+    "lap-b-ir-spin": (-12, 32, 70, 70),
+}
+LAP_AUTOSTART_PROFILES = {
+    "lap-base-auto": "lap-base",
+    "lap-low-home-auto": "lap-low-home-final",
+    "lap-fast-auto": "lap-fast",
+    "lap-low-long-auto": "lap-low-long",
+}
 SDK_ARCHIVE = (
     "embeddec_c(cm530_v1_02).zip",
     f"{ROBOTIS_DOWNLOADS}/ko/baggage_files/embeded_c/embeddec_c%28cm530_v1_02%29.zip",
@@ -97,6 +112,7 @@ def build(sdk: Path, winarm: Path, output: Path, profile: str) -> None:
             raise SystemExit(f"Required build file is missing: {required}")
 
     source = Path(__file__).resolve().with_name("main_joint_test.c")
+    lap_profile = LAP_AUTOSTART_PROFILES.get(profile, profile)
     environment = dict(os.environ)
     environment["PATH"] = os.pathsep.join([*map(str, tool_bins), environment["PATH"]])
     with TemporaryDirectory(prefix="cm530-build-") as directory:
@@ -109,11 +125,27 @@ def build(sdk: Path, winarm: Path, output: Path, profile: str) -> None:
         main_source = project / "APP" / "src" / "main.c"
         if profile == "e2-cma":
             main_source.write_bytes(b"#define CM530_E2_CMA 1\n" + source.read_bytes())
-        elif profile in ("v16-sweep", "v16-autostart", "v16-land-retry"):
+        elif lap_profile in ("v16-sweep", "v16-autostart", "v16-land-retry", "v16-residual-43", *LAP_PROFILES):
             defines = b"#define CM530_V16_SWEEP 1\n"
-            if profile == "v16-land-retry":
+            if lap_profile in ("v16-land-retry", "v16-residual-43", *LAP_PROFILES):
                 defines += b"#define CM530_V16_LAND_RETRY 1\n"
-            if profile == "v16-autostart":
+            if profile == "v16-residual-43" or lap_profile in LAP_PROFILES:
+                defines += b"#define CM530_V16_RESIDUAL 1\n"
+                copy2(source.with_name("v16_residual_43.inc"), main_source.with_name("v16_residual_43.inc"))
+            if lap_profile in LAP_PROFILES:
+                home, stride, lift, land = LAP_PROFILES[lap_profile]
+                defines += (
+                    f'#define CM530_LAP_CANDIDATE "{profile}"\n'
+                    f"#define CM530_LAP_HOME_OFFSET ({home})\n"
+                    f"#define CM530_LAP_STRIDE {stride}\n"
+                    f"#define CM530_LAP_LIFT_WAIT_MS {lift}\n"
+                    f"#define CM530_LAP_LAND_WAIT_MS {land}\n"
+                ).encode("ascii")
+            if lap_profile in ("lap-low-home-final", "lap-low-long", "lap-extreme-116", "lap-b-ir-spin"):
+                defines += b"#define CM530_LAP_FINAL_IR 1\n"
+            if lap_profile == "lap-b-ir-spin":
+                defines += b"#define CM530_LAP_IR_SPIN 1\n"
+            if profile == "v16-autostart" or profile in LAP_AUTOSTART_PROFILES:
                 defines += b"#define CM530_V16_AUTOSTART 1\n"
             main_source.write_bytes(defines + source.read_bytes())
         elif profile in ("lab-cal", "lab-readonly", "lab02"):
@@ -148,7 +180,10 @@ def main() -> None:
     parser.add_argument("--winarm", type=Path, help="Use an existing extracted WinARM directory")
     parser.add_argument("--cache", type=Path, default=Path(".deps"), help="Download cache directory")
     parser.add_argument("--output", type=Path, default=Path("dist"), help="Directory for the two output files")
-    parser.add_argument("--profile", choices=("v16", "v16-sweep", "v16-autostart", "v16-land-retry", "e2-cma", "lab-cal", "lab-readonly", "lab02"), default="v16",
+    parser.add_argument("--profile", choices=("v16", "v16-sweep", "v16-autostart", "v16-land-retry",
+                                              "v16-residual-43", *LAP_PROFILES, *LAP_AUTOSTART_PROFILES,
+                                              "e2-cma", "lab-cal",
+                                              "lab-readonly", "lab02"), default="v16",
                         help="Select baseline, v16 sweep retry, fixed E2 gait, or a lab profile")
     args = parser.parse_args()
     if os.name != "nt":

@@ -19,6 +19,10 @@ FINISH_HALF_WIDTH = 0.08
 
 
 class Trial:
+    tape_half_width = TRACK_HALF_WIDTH
+    sensor_edge_width = SENSOR_EDGE_WIDTH
+    follow_gait = None
+
     def __init__(self, track, gait, seed, derivative_gain=0, *, cpg=False, contact_metrics=False,
                  model_path=MODEL, white=WHITE, dark=DARK, env_factory=TrackEnv,
                  preserve_recovery_travel=False):
@@ -58,7 +62,7 @@ class Trial:
 
     def adc(self):
         distance = self.track.darkness_distance(self.env.data.site_xpos[self.env.ir_ids, :2])
-        darkness = np.clip((TRACK_HALF_WIDTH + SENSOR_EDGE_WIDTH - distance) / (2 * SENSOR_EDGE_WIDTH)
+        darkness = np.clip((self.tape_half_width + self.sensor_edge_width - distance) / (2 * self.sensor_edge_width)
                            + self.env.sensor_bias, 0, 1)
         return np.rint(self.white - darkness * (self.white - self.dark)).astype(int)
 
@@ -161,9 +165,11 @@ class Trial:
         self.events[state] += 1
         gait = self.gait
         if state == "follow":
+            gait = self.follow_gait or gait
             residual, stride_delta, time_scale = adjustment
             base = (travel[0] + travel[1]) // 2 + stride_delta
-            correction = np.clip((travel[0] - travel[1]) // 2 + residual, -18, 18)
+            limit = self.controller.correction_limit
+            correction = np.clip((travel[0] - travel[1]) // 2 + residual, -limit, limit)
             travel = tuple(int(np.clip(value, 4, 56)) for value in (base + correction, base - correction))
             if not self.preserve_recovery_travel:
                 self.controller.last_travel = travel
