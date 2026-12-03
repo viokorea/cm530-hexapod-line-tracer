@@ -110,14 +110,18 @@ static int pending_white_ready;
 #define TRACK_REACQUIRE_MIN 23
 #define TRACK_DEADBAND 14
 #define TRACK_RELIABLE_DIRECTION 18
+#ifndef TRACK_MAX_CORRECTION
 #define TRACK_MAX_CORRECTION 18
+#endif
 #define TRACK_SEARCH_TRAVEL 48
 #define TRACK_SEARCH_BACK_STEPS 2U
 #define TRACK_SEARCH_PIVOT_END 5U
 #define TRACK_SEARCH_LIMIT 9U
 #define TRACK_SEARCH_OUTER_TRAVEL 42
 #define TRACK_SEARCH_INNER_TRAVEL 6
+#ifndef TRACK_CORNER_TRAVEL
 #define TRACK_CORNER_TRAVEL 56
+#endif
 #define TRACK_CORNER_LIMIT 8U
 #define TRACK_CORNER_DARK 68
 #define TRACK_CORNER_LIGHT 28
@@ -438,6 +442,11 @@ static void print_menu(void)
     TX("CM530 v16 sweep/land retry + residual PPO seed 43\r\n");
 #ifdef CM530_LAP_CANDIDATE
     TX("Lap candidate " CM530_LAP_CANDIDATE "\r\n");
+#endif
+#ifdef CM530_LAP_IR_SPACING_MM
+    TX("Mount IR center spacing mm ");
+    TXD(CM530_LAP_IR_SPACING_MM);
+    TX("\r\n");
 #endif
 #ifdef CM530_V16_AUTOSTART
     TX("Autostart: wait 10 s, move to home, then follow line. START stops.\r\n");
@@ -1768,7 +1777,7 @@ static void step_once(int left_travel, int right_travel)
     int lift_amount = walking ? WALK_KNEE_LIFT : KNEE_LIFT;
     u32 lift_wait = walking ? WALK_LIFT_WAIT_MS : LIFT_WAIT_MS;
     u32 land_wait = walking ? WALK_LAND_WAIT_MS : LAND_WAIT_MS;
-#ifdef CM530_V16_RESIDUAL
+#if defined(CM530_V16_RESIDUAL) && !defined(CM530_LAP_FOLLOW_SETTLE_MS)
     if (track_active) {
         lift_wait = (u32)track_trial_lift_ms;
         land_wait = (u32)track_trial_land_ms;
@@ -1819,6 +1828,7 @@ static void step_once(int left_travel, int right_travel)
         word knee_position = 0U;
         word left_hip = 0U;
         word right_hip = 0U;
+        u32 sweep_settle = WALK_SWEEP_SETTLE_MS;
         int lift_ok = 1;
         int feedback_ok = 0;
 
@@ -1838,6 +1848,17 @@ static void step_once(int left_travel, int right_travel)
 #endif
             break;
         }
+#ifdef CM530_LAP_FOLLOW_SETTLE_MS
+        /* An ordinary follow decision clears both counters, including on reacquisition. */
+        if (track_active && !track_search_steps && !track_corner_steps) {
+            lift_wait = (u32)track_trial_lift_ms;
+            land_wait = (u32)track_trial_land_ms;
+            sweep_settle = CM530_LAP_FOLLOW_SETTLE_MS;
+        } else {
+            lift_wait = walking ? WALK_LIFT_WAIT_MS : LIFT_WAIT_MS;
+            land_wait = walking ? WALK_LAND_WAIT_MS : LAND_WAIT_MS;
+        }
+#endif
 #ifdef CM530_LAB_CAL
         if (lab_interrupt()) {
             track_stop = 1;
@@ -1878,7 +1899,7 @@ static void step_once(int left_travel, int right_travel)
                 current_hip_offsets[index] = goal;
             }
             if (walking)
-                sweep_wait = WALK_SWEEP_SETTLE_MS + (WALK_SWEEP_US_PER_TICK * max_travel + 999U) / 1000U;
+                sweep_wait = sweep_settle + (WALK_SWEEP_US_PER_TICK * max_travel + 999U) / 1000U;
 #ifdef CM530_LAB_CAL
             lab_track_event(1U, 1U, left_travel, right_travel);
 #endif
@@ -2036,6 +2057,14 @@ static void run_track(void)
     TXD((word)track_trial_lift_ms);
     TX("/");
     TXD((word)track_trial_land_ms);
+#ifdef CM530_LAP_FOLLOW_SETTLE_MS
+    TX(" follow settle ms ");
+    TXD(CM530_LAP_FOLLOW_SETTLE_MS);
+    TX(" correction/pivot ticks ");
+    TXD(TRACK_MAX_CORRECTION);
+    TX("/");
+    TXD(TRACK_CORNER_TRAVEL);
+#endif
     TX("\r\n");
 #endif
     track_stop = 0;

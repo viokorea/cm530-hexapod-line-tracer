@@ -22,6 +22,13 @@ LAP_PROFILES = {
     "lap-extreme-116": (-116, 36, 70, 65),
     "lap-b-ir-spin": (-12, 32, 70, 70),
 }
+# HOME, stride, lift/land/settle ms, correction/pivot ticks, optical center spacing mm.
+LEADERBOARD_PROFILES = {
+    "lap-r1-long-36-auto": (0, 36, 60, 65, 15, 18, 48, 26),
+    "lap-r2-long-soft-auto": (-12, 36, 70, 70, 15, 12, 56, 18),
+    "lap-r3-b-36-auto": (-12, 36, 70, 70, 25, 18, 56, 22),
+}
+LAP_PROFILES.update({name: values[:4] for name, values in LEADERBOARD_PROFILES.items()})
 LAP_AUTOSTART_PROFILES = {
     "lap-base-auto": "lap-base",
     "lap-low-home-auto": "lap-low-home-final",
@@ -143,9 +150,18 @@ def build(sdk: Path, winarm: Path, output: Path, profile: str) -> None:
                 ).encode("ascii")
             if lap_profile in ("lap-low-home-final", "lap-low-long", "lap-extreme-116", "lap-b-ir-spin"):
                 defines += b"#define CM530_LAP_FINAL_IR 1\n"
+            if lap_profile in LEADERBOARD_PROFILES:
+                settle, correction, pivot, gap = LEADERBOARD_PROFILES[lap_profile][4:]
+                defines += (
+                    "#define CM530_LAP_FINAL_IR 1\n"
+                    f"#define CM530_LAP_FOLLOW_SETTLE_MS {settle}U\n"
+                    f"#define TRACK_MAX_CORRECTION {correction}\n"
+                    f"#define TRACK_CORNER_TRAVEL {pivot}\n"
+                    f"#define CM530_LAP_IR_SPACING_MM {gap}U\n"
+                ).encode("ascii")
             if lap_profile == "lap-b-ir-spin":
                 defines += b"#define CM530_LAP_IR_SPIN 1\n"
-            if profile == "v16-autostart" or profile in LAP_AUTOSTART_PROFILES:
+            if profile == "v16-autostart" or profile in LAP_AUTOSTART_PROFILES or profile in LEADERBOARD_PROFILES:
                 defines += b"#define CM530_V16_AUTOSTART 1\n"
             main_source.write_bytes(defines + source.read_bytes())
         elif profile in ("lab-cal", "lab-readonly", "lab02"):
