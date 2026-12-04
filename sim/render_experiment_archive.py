@@ -4,6 +4,7 @@ from argparse import ArgumentParser
 from csv import DictReader
 from html import escape
 import json
+from os.path import relpath
 from pathlib import Path
 from shutil import copyfile
 from statistics import mean, median
@@ -241,6 +242,15 @@ def main():
     if args.local_dashboard:
         local_overview = (sim / "local_experiment_overview.html").read_text(encoding="utf-8")
         local_nav = '<a href="#replay-overview">3D 재생</a><a href="#archive-title">실험 이력</a>'
+        for folder, label in (("field-video-140257", "14:02:57 코너 스캔"),
+                              ("field-video-134855", "13:48:55 코너 실험"),
+                              ("field-video-131557", "13:15:57 실물 주행"),
+                              ("field-video-preview", "12:47:06 프리뷰"),
+                              ("field-video-replay", "12:00:44 원본")):
+            field_video = work / folder / "index.html"
+            if field_video.is_file() and output.resolve().drive == field_video.drive:
+                href = Path(relpath(field_video, output)).as_posix()
+                local_nav += f'<a href="{escape(href)}">{label}</a>'
         track = work / "real-track-reconstruction"
         replay = track / "replay-b"
         assets_from.update({

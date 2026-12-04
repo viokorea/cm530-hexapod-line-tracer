@@ -74,7 +74,13 @@ static int track_trial_land_ms = CM530_LAP_LAND_WAIT_MS;
 #define DEFAULT_TRACK_DARK_I 247
 #define DEFAULT_TRACK_DARK_IV 267
 #ifdef CM530_V16_RESIDUAL
-#if defined(CM530_LAP_FINAL_IR)
+#if defined(CM530_IR_SWEEP_CALIBRATION)
+/* Average the two directional medians from one-black/one-white plateau samples. */
+static word track_white_I = 306U;
+static word track_white_IV = 290U;
+static word track_dark_I = 167U;
+static word track_dark_IV = 144U;
+#elif defined(CM530_LAP_FINAL_IR)
 /* Calibration measured on the lowered B HOME. */
 static word track_white_I = 323U;
 static word track_white_IV = 309U;
@@ -108,10 +114,21 @@ static int pending_white_ready;
 #endif
 #define TRACK_LINE_MIN 13
 #define TRACK_REACQUIRE_MIN 23
+#ifdef CM530_TRACK_TUNABLE_DEADBAND
+static int track_deadband = 18;
+#define TRACK_DEADBAND track_deadband
+#else
 #define TRACK_DEADBAND 14
+#endif
 #define TRACK_RELIABLE_DIRECTION 18
+#ifdef CM530_TRACK_ADAPTIVE_FOLLOW
+#define TRACK_MAX_CORRECTION 12
+#define TRACK_CORRECTION_SLEW 6
+#else
 #ifndef TRACK_MAX_CORRECTION
 #define TRACK_MAX_CORRECTION 18
+#endif
+#define TRACK_CORRECTION_SLEW 12
 #endif
 #define TRACK_SEARCH_TRAVEL 48
 #define TRACK_SEARCH_BACK_STEPS 2U
@@ -209,6 +226,9 @@ static int initialize_stance(const word positions[]);
 static void step_once(int left_travel, int right_travel);
 static void run_track(void);
 static void track_read_motion_hint(void);
+#ifdef CM530_FIELD_PROBE
+static void run_cup_probe(void);
+#endif
 #ifdef CM530_LAP_IR_SPIN
 static void run_ir_spin(int direction);
 #endif
@@ -269,7 +289,30 @@ static int track_active;
 static int track_stop;
 /* The physical left sensor (IR1) is connected to CM-530 port IV. */
 static int track_sensor_order = -1;
+#ifdef CM530_FIELD_PROBE
+#define CUP_EDGE_DARK 45
+#define CUP_HALF_STEP_LIMIT 60U
+static byte cup_calibrated, cup_active, cup_steps, cup_reverse, cup_turn;
+static byte cup_hits, cup_edge, cup_edges_without_advance, cup_started;
+static int cup_direction;
+#endif
 static int track_previous_correction;
+#ifdef CM530_TRACK_QUICK_RELOSS
+#define TRACK_REACQUIRE_VERIFY_STEPS 4U
+#define TRACK_REACQUIRE_STRIDE_MAX 20
+#define TRACK_QUICK_RELOSS_LIMIT 4U
+static byte track_verify_steps;
+static byte track_quick_losses;
+#endif
+#ifdef CM530_TRACK_CORNER_SCAN
+#define TRACK_SCAN_FIRST_STEPS 3U
+#define TRACK_SCAN_TOTAL_STEPS 9U
+static byte track_scan_steps;
+static int track_scan_direction;
+static int track_recovery_direction;
+static int track_error_history[3];
+static byte track_error_count, track_error_next;
+#endif
 static int track_last_direction;
 static byte track_search_steps;
 static byte track_corner_steps;
@@ -281,9 +324,11 @@ static int track_watch_motion;
 #ifdef CM530_LAP_IR_SPIN
 #define IR_SPIN_CYCLES 13U
 static int ir_spin_active;
+#ifndef CM530_TRACK_ADAPTIVE_FOLLOW
 static int recent_pivot_direction;
 static byte recent_pivot_steps;
 static int confirm_reverse_pivot;
+#endif
 #endif
 #ifdef CM530_V16_AUTOSTART
 #define AUTO_START_BUTTON GPIO_Pin_3
@@ -426,6 +471,40 @@ static void import_home_key(byte key)
     TX("Invalid home. Enter exactly 12 comma-separated positions (0-1023).\r\n");
 }
 
+#ifdef CM530_TRACK_TUNABLE_DEADBAND
+static byte deadband_edit, deadband_digits;
+static unsigned int deadband_value;
+
+static void deadband_key(byte key)
+{
+    if (key == '\r' || key == '\n') {
+        if (deadband_digits > 0U && deadband_digits <= 2U && deadband_value <= 30U) {
+            track_deadband = (int)deadband_value;
+            TX("\r\nStraight deadband set to ");
+            TXD((word)track_deadband);
+            TX(" percentage points\r\n");
+        } else {
+            TX("\r\nEnter a number from 0 to 30; setting unchanged.\r\n");
+        }
+        deadband_edit = 0U;
+    } else if (key == 0x1BU) {
+        deadband_edit = 0U;
+        TX("\r\nDeadband edit canceled.\r\n");
+    } else if (key >= '0' && key <= '9' && deadband_digits < 2U) {
+        ++deadband_digits;
+        deadband_value = deadband_value * 10U + (unsigned int)(key - '0');
+        TXD(key - '0');
+    } else if ((key == 8U || key == 127U) && deadband_digits > 0U && deadband_digits <= 2U) {
+        --deadband_digits;
+        deadband_value /= 10U;
+        TX("\b \b");
+    } else {
+        /* Consume the rest of invalid input so digits cannot become jog commands. */
+        deadband_digits = 3U;
+    }
+}
+#endif
+
 static void print_menu(void)
 {
 #if defined(CM530_LAB_READONLY)
@@ -458,7 +537,30 @@ static void print_menu(void)
     TX("j captures white IR; m captures black IR and applies calibration until reset\r\n");
 #ifdef CM530_LAP_IR_SPIN
     TX("d/D: record IR during one approximate turn CW/CCW; q stops\r\n");
+#ifndef CM530_TRACK_ADAPTIVE_FOLLOW
     TX("f toggles reverse-pivot confirmation (default OFF)\r\n");
+#endif
+#endif
+#ifdef CM530_FIELD_PROBE
+    TX("a: cup boundary probe (start inside after j/m, q stops); g: line with straight guard\r\n");
+#endif
+#ifdef CM530_STRAIGHT_GUARD
+    TX("Straight guard: equal strides in follow at IR difference <= ");
+    TXD(TRACK_DEADBAND);
+    TX(" percentage points\r\n");
+#endif
+#ifdef CM530_TRACK_TUNABLE_DEADBAND
+    TX("e then 0-30 and Enter sets straight deadband until reset; ESC cancels\r\n");
+#endif
+#ifdef CM530_TRACK_ADAPTIVE_FOLLOW
+    TX("Adaptive follow: smooth correction, two landed edge readings for corner pivot\r\n");
+#endif
+#ifdef CM530_TRACK_QUICK_RELOSS
+    TX("Corner retry: shorter reacquire steps; repeated loss skips backtrack\r\n");
+#endif
+#ifdef CM530_TRACK_CORNER_SCAN
+    TX("Corner scan: on quick reloss sweep toward last side, then across opposite side\r\n");
+    TX("IR history: 3 landed readings for follow; choose recovery side before backtrack\r\n");
 #endif
     TX("IR active WHITE I/IV=");
     TXD(track_white_I);
@@ -662,6 +764,12 @@ int main(void)
         }
 
         key = (byte)USART_ReceiveData(USART3);
+#ifdef CM530_TRACK_TUNABLE_DEADBAND
+        if (deadband_edit) {
+            deadband_key(key);
+            continue;
+        }
+#endif
 #ifdef CM530_LAB_CAL
         if (lab_key(key))
             continue;
@@ -726,15 +834,29 @@ int main(void)
         case 'D':
             run_ir_spin(key == 'd' ? 1 : -1);
             break;
+#ifndef CM530_TRACK_ADAPTIVE_FOLLOW
         case 'f':
             confirm_reverse_pivot = !confirm_reverse_pivot;
             TX(confirm_reverse_pivot ? "Reverse pivot confirmation ON\r\n" :
                                        "Reverse pivot confirmation OFF\r\n");
             break;
 #endif
+#endif
         case 'g':
             run_track();
             break;
+#ifdef CM530_TRACK_TUNABLE_DEADBAND
+        case 'e':
+            deadband_value = deadband_digits = 0U;
+            deadband_edit = 1U;
+            TX("Straight deadband (0-30): ");
+            break;
+#endif
+#ifdef CM530_FIELD_PROBE
+        case 'a':
+            run_cup_probe();
+            break;
+#endif
 #ifdef CM530_V16_RESIDUAL
         case 'j':
         case 'm':
@@ -1401,6 +1523,9 @@ static void track_calibrate_ir(int white)
         pending_white_I = sample_I;
         pending_white_IV = sample_IV;
         pending_white_ready = 1;
+#ifdef CM530_FIELD_PROBE
+        cup_calibrated = 0U;
+#endif
         TX("Put both IR on black and press m.\r\n");
     } else if (pending_white_I >= sample_I + 2U * TRACK_MIN_ADC_BAND &&
                pending_white_IV >= sample_IV + 2U * TRACK_MIN_ADC_BAND) {
@@ -1409,6 +1534,9 @@ static void track_calibrate_ir(int white)
         track_dark_I = sample_I;
         track_dark_IV = sample_IV;
         pending_white_ready = 0;
+#ifdef CM530_FIELD_PROBE
+        cup_calibrated = 1U;
+#endif
         TX("IR calibration applied until reset.\r\n");
     } else {
         TX("IR calibration rejected. Need at least 24 ADC counts from black to white on each port.\r\n");
@@ -1433,6 +1561,16 @@ static void track_read_motion_hint(void)
     int side;
 
     IR_Read();
+#ifdef CM530_FIELD_PROBE
+    if (cup_active) {
+        byte dark = (track_darkness(IR_1, TRACK_WHITE_I, TRACK_DARK_I) >= CUP_EDGE_DARK ? 1U : 0U) |
+                    (track_darkness(IR_4, TRACK_WHITE_IV, TRACK_DARK_IV) >= CUP_EDGE_DARK ? 2U : 0U);
+        cup_hits = dark ? (byte)(cup_hits + 1U) : 0U;
+        if (cup_hits >= 2U)
+            cup_edge |= dark;
+        return;
+    }
+#endif
     track_motion_I[track_motion_slot] = IR_1;
     track_motion_IV[track_motion_slot] = IR_4;
     track_motion_slot = (byte)((track_motion_slot + 1U) % TRACK_SAMPLES);
@@ -1468,7 +1606,7 @@ static int track_pivot(int direction, int *left_travel, int *right_travel)
     }
 
     ++track_corner_steps;
-#ifdef CM530_LAP_IR_SPIN
+#if defined(CM530_LAP_IR_SPIN) && !defined(CM530_TRACK_ADAPTIVE_FOLLOW)
     recent_pivot_direction = direction;
     recent_pivot_steps = 3U;
 #endif
@@ -1487,6 +1625,26 @@ static int track_pivot(int direction, int *left_travel, int *right_travel)
 
 static int track_recover(int direction, int *left_travel, int *right_travel)
 {
+#ifdef CM530_TRACK_CORNER_SCAN
+    if (track_scan_direction) {
+        int turn;
+        if (track_scan_steps >= TRACK_SCAN_TOTAL_STEPS) {
+            TX(" LOST: corner scan exhausted; stopping.\r\n");
+            track_stop = 1;
+            return 0;
+        }
+        turn = track_scan_steps < TRACK_SCAN_FIRST_STEPS ? track_scan_direction : -track_scan_direction;
+        *left_travel = turn * TRACK_SEARCH_TRAVEL;
+        *right_travel = -*left_travel;
+        ir_motion = turn > 0 ? "search_right" : "search_left";
+        TX(turn > 0 ? " LOST: SCAN RIGHT " : " LOST: SCAN LEFT ");
+        TXD(++track_scan_steps);
+        TX("/");
+        TXD(TRACK_SCAN_TOTAL_STEPS);
+        TX("\r\n");
+        return 1;
+    }
+#endif
     if (direction == 0 || track_search_steps >= TRACK_SEARCH_LIMIT) {
         TX(direction == 0 ? " LOST: no previous line direction; stopping.\r\n" :
                             " LOST: recovery exhausted; stopping.\r\n");
@@ -1521,6 +1679,38 @@ static int track_recover(int direction, int *left_travel, int *right_travel)
     return 1;
 }
 
+#ifdef CM530_TRACK_CORNER_SCAN
+static int track_filtered_error(int error)
+{
+    int a, b, c;
+    track_error_history[track_error_next] = error;
+    track_error_next = (byte)((track_error_next + 1U) % 3U);
+    if (track_error_count < 3U)
+        ++track_error_count;
+    if (track_error_count < 3U)
+        return error;
+    a = track_error_history[0];
+    b = track_error_history[1];
+    c = track_error_history[2];
+    if ((a >= b && a <= c) || (a >= c && a <= b)) return a;
+    if ((b >= a && b <= c) || (b >= c && b <= a)) return b;
+    return c;
+}
+
+static int track_pick_recovery_direction(void)
+{
+    byte i, right = 0U, left = 0U;
+    for (i = 0U; i < track_error_count; ++i) {
+        if (track_error_history[i] >= TRACK_RELIABLE_DIRECTION) ++right;
+        if (track_error_history[i] <= -TRACK_RELIABLE_DIRECTION) ++left;
+    }
+    if (right >= 2U) return 1;
+    if (left >= 2U) return -1;
+    if (track_verify_steps && track_recovery_direction) return track_recovery_direction;
+    return track_last_direction ? track_last_direction : track_motion_hint;
+}
+#endif
+
 static int track_pick_stride(int *left_travel, int *right_travel)
 {
     word raw_I[TRACK_SAMPLES];
@@ -1534,7 +1724,9 @@ static int track_pick_stride(int *left_travel, int *right_travel)
     int edge_side;
     int confirmed_corner;
     int stride;
+#ifndef CM530_TRACK_ADAPTIVE_FOLLOW
     int corner_hint = track_motion_hint;
+#endif
     int line_min = track_search_steps > 0U ? TRACK_REACQUIRE_MIN : TRACK_LINE_MIN;
     byte attempt;
     byte i;
@@ -1543,7 +1735,7 @@ static int track_pick_stride(int *left_travel, int *right_travel)
     int residual_allowed;
     int corrected;
 #endif
-#ifdef CM530_LAP_IR_SPIN
+#if defined(CM530_LAP_IR_SPIN) && !defined(CM530_TRACK_ADAPTIVE_FOLLOW)
     if (confirm_reverse_pivot && recent_pivot_steps) {
         if (corner_hint == -recent_pivot_direction)
             corner_hint = 0;
@@ -1595,25 +1787,71 @@ static int track_pick_stride(int *left_travel, int *right_travel)
     }
 #endif
     if (attempt == 2U) {
+#ifdef CM530_TRACK_CORNER_SCAN
+        int direction;
+        if (!track_search_steps) {
+            track_recovery_direction = track_pick_recovery_direction();
+            track_error_count = track_error_next = 0U;
+            TX(track_recovery_direction > 0 ? " RECOVER_SIDE=RIGHT" :
+               track_recovery_direction < 0 ? " RECOVER_SIDE=LEFT" : " RECOVER_SIDE=UNKNOWN");
+        }
+        direction = track_recovery_direction;
+#else
         int direction = track_motion_hint != 0 ? track_motion_hint : track_last_direction;
+#endif
         track_previous_edge_side = 0;
+#ifdef CM530_TRACK_QUICK_RELOSS
+        if (!track_search_steps && track_verify_steps && direction) {
+            track_verify_steps = 0U;
+            if (++track_quick_losses > TRACK_QUICK_RELOSS_LIMIT) {
+                TX(" LOST: repeated reacquire limit; stopping.\r\n");
+                track_stop = 1;
+                return 0;
+            }
+            TX(" QUICK_RELOSS");
+            track_search_steps = TRACK_SEARCH_BACK_STEPS;
+#ifdef CM530_TRACK_CORNER_SCAN
+            track_scan_steps = 0U;
+            track_scan_direction = direction;
+            track_corner_steps = 0U;
+            track_previous_correction = 0;
+#endif
+        }
+#endif
         return track_recover(direction, left_travel, right_travel);
     }
 
-    if (track_search_steps > 0U)
+    if (track_search_steps > 0U) {
         TX(" REACQUIRED");
+#ifdef CM530_TRACK_QUICK_RELOSS
+        track_verify_steps = TRACK_REACQUIRE_VERIFY_STEPS;
+#endif
+#ifdef CM530_TRACK_CORNER_SCAN
+        track_scan_steps = 0U;
+        track_scan_direction = 0;
+#endif
+    }
     track_search_steps = 0U;
     ir_motion = "line_follow";
     edge_side = track_side(darkness_I, darkness_IV, TRACK_EDGE_DARK, TRACK_EDGE_LIGHT);
-    confirmed_corner = edge_side != 0 &&
-                       (edge_side == track_previous_edge_side ||
-                        edge_side == corner_hint);
+    confirmed_corner = edge_side != 0 && (edge_side == track_previous_edge_side
+#ifndef CM530_TRACK_ADAPTIVE_FOLLOW
+                       || edge_side == corner_hint
+#endif
+                       );
     track_previous_edge_side = edge_side;
-    if (confirmed_corner)
+    if (confirmed_corner) {
+#ifdef CM530_TRACK_CORNER_SCAN
+        track_error_count = track_error_next = 0U;
+        track_recovery_direction = edge_side;
+#endif
         return track_pivot(edge_side, left_travel, right_travel);
+    }
 
+#ifndef CM530_TRACK_ADAPTIVE_FOLLOW
     if (corner_hint != 0 && darkness_I < TRACK_WEAK_LINE && darkness_IV < TRACK_WEAK_LINE)
         return track_pivot(corner_hint, left_travel, right_travel);
+#endif
 
     if (track_corner_steps > 0U)
         TX(" REACQUIRED");
@@ -1624,25 +1862,45 @@ static int track_pick_stride(int *left_travel, int *right_travel)
         if (track_previous_correction * track_last_direction < 0)
             track_previous_correction = 0;
     }
+#ifdef CM530_TRACK_CORNER_SCAN
+    {
+        int recent_error = track_filtered_error(error);
+        TX(" steer raw/recent="); TXS(error); TX("/"); TXS(recent_error);
+        error = recent_error;
+    }
+#endif
     if (error >= -TRACK_DEADBAND && error <= TRACK_DEADBAND) {
         track_previous_correction = 0;
         correction = 0;
     } else {
+#ifdef CM530_TRACK_ADAPTIVE_FOLLOW
+        correction = (error - (error > 0 ? TRACK_DEADBAND : -TRACK_DEADBAND)) * 2 / 3;
+#else
         correction = error * 2 / 3;
+#endif
     }
     if (correction > TRACK_MAX_CORRECTION)
         correction = TRACK_MAX_CORRECTION;
     if (correction < -TRACK_MAX_CORRECTION)
         correction = -TRACK_MAX_CORRECTION;
-    if (correction > track_previous_correction + 12)
-        correction = track_previous_correction + 12;
-    if (correction < track_previous_correction - 12)
-        correction = track_previous_correction - 12;
+    if (correction > track_previous_correction + TRACK_CORRECTION_SLEW)
+        correction = track_previous_correction + TRACK_CORRECTION_SLEW;
+    if (correction < track_previous_correction - TRACK_CORRECTION_SLEW)
+        correction = track_previous_correction - TRACK_CORRECTION_SLEW;
     track_previous_correction = correction;
 #ifdef CM530_V16_RESIDUAL
     stride = (error >= 24 || error <= -24) ? track_trial_stride - 6 : track_trial_stride;
 #else
     stride = (error >= 24 || error <= -24) ? TRACK_TRAVEL - 6 : TRACK_TRAVEL;
+#endif
+#ifdef CM530_TRACK_QUICK_RELOSS
+    if (track_verify_steps) {
+        if (stride > TRACK_REACQUIRE_STRIDE_MAX)
+            stride = TRACK_REACQUIRE_STRIDE_MAX;
+        TX(" VERIFY");
+        if (!--track_verify_steps)
+            track_quick_losses = 0U;
+    }
 #endif
     *left_travel = stride + correction;
     *right_travel = stride - correction;
@@ -1650,8 +1908,21 @@ static int track_pick_stride(int *left_travel, int *right_travel)
     track_last_right_travel = *right_travel;
 #ifdef CM530_V16_RESIDUAL
     /* Keep the classical stride in recovery memory and apply the residual to follow only. */
-    if (residual_allowed) {
+    if (residual_allowed
+#ifdef CM530_STRAIGHT_GUARD
+        && (error < -TRACK_DEADBAND || error > TRACK_DEADBAND)
+#endif
+#ifdef CM530_TRACK_ADAPTIVE_FOLLOW
+        && correction != 0
+#endif
+    ) {
         corrected = correction + track_residual_ticks(observation);
+#ifdef CM530_TRACK_ADAPTIVE_FOLLOW
+        if (corrected > correction + 1)
+            corrected = correction + 1;
+        if (corrected < correction - 1)
+            corrected = correction - 1;
+#endif
         if (corrected > TRACK_MAX_CORRECTION)
             corrected = TRACK_MAX_CORRECTION;
         if (corrected < -TRACK_MAX_CORRECTION)
@@ -1668,6 +1939,63 @@ static int track_pick_stride(int *left_travel, int *right_travel)
     TX("\r\n");
     return 1;
 }
+
+#ifdef CM530_FIELD_PROBE
+static int cup_pick_stride(int *left, int *right)
+{
+    word i_samples[TRACK_SAMPLES], iv_samples[TRACK_SAMPLES];
+    int dark_i, dark_iv;
+    byte i, edge;
+    const char *move;
+    if (cup_steps >= CUP_HALF_STEP_LIMIT)
+        return 0;
+    for (i = 0U; i < TRACK_SAMPLES; ++i) {
+        delay_with_ir(TRACK_SAMPLE_GAP_MS, "cup_sample", 1);
+        if (track_stop) return 0;
+        IR_Read();
+        i_samples[i] = IR_1;
+        iv_samples[i] = IR_4;
+    }
+    dark_i = track_darkness(track_filtered_raw(i_samples), TRACK_WHITE_I, TRACK_DARK_I);
+    dark_iv = track_darkness(track_filtered_raw(iv_samples), TRACK_WHITE_IV, TRACK_DARK_IV);
+    edge = cup_edge | (dark_i >= CUP_EDGE_DARK ? 1U : 0U) | (dark_iv >= CUP_EDGE_DARK ? 2U : 0U);
+    cup_edge = cup_hits = 0U;
+    if (!cup_started && edge) {
+        TX("CUP stopped: start with both IR over white inside the boundary.\r\n");
+        return 0;
+    }
+    cup_started = 1U;
+    if (edge && !cup_reverse && !cup_turn) {
+        if (++cup_edges_without_advance > 3U) {
+            TX("CUP stopped: boundary still present after retreat and turn.\r\n");
+            return 0;
+        }
+        cup_direction = edge == 1U ? track_sensor_order : edge == 2U ? -track_sensor_order : -cup_direction;
+        cup_reverse = 2U;
+        cup_turn = (byte)(5U + cup_steps % 4U);
+    }
+    if (cup_reverse) {
+        --cup_reverse;
+        *left = *right = -18;
+        move = "RETREAT";
+    } else if (cup_turn) {
+        --cup_turn;
+        *left = TRACK_CORNER_TRAVEL * cup_direction;
+        *right = -*left;
+        move = "TURN";
+    } else {
+        cup_edges_without_advance = 0U;
+        *left = *right = 20;
+        move = "FORWARD";
+    }
+    TX("CUP step "); TXD(++cup_steps);
+    TX(" filtered ADC I/IV="); TXD(track_filtered_raw(i_samples)); TX("/"); TXD(track_filtered_raw(iv_samples));
+    TX(" dark% I/IV="); TXD(dark_i); TX("/"); TXD(dark_iv);
+    TX(" edge="); TXD(edge); TX(" "); TX(move);
+    TX(" L/R="); TXS(*left); TX("/"); TXS(*right); TX("\r\n");
+    return 1;
+}
+#endif
 
 static int check_fast_pair(const Joint *left_joint, word left_goal, word *left_actual,
                            const Joint *right_joint, word right_goal, word *right_actual,
@@ -1838,7 +2166,16 @@ static void step_once(int left_travel, int right_travel)
             break;
         }
 #endif
+#ifdef CM530_FIELD_PROBE
+        if (cup_active && !cup_pick_stride(&left_travel, &right_travel)) {
+            track_stop = 1;
+            break;
+        }
+#endif
         if (track_active
+#ifdef CM530_FIELD_PROBE
+            && !cup_active
+#endif
 #ifdef CM530_LAP_IR_SPIN
             && !ir_spin_active
 #endif
@@ -1850,7 +2187,11 @@ static void step_once(int left_travel, int right_travel)
         }
 #ifdef CM530_LAP_FOLLOW_SETTLE_MS
         /* An ordinary follow decision clears both counters, including on reacquisition. */
-        if (track_active && !track_search_steps && !track_corner_steps) {
+        if (track_active && !track_search_steps && !track_corner_steps
+#ifdef CM530_FIELD_PROBE
+            && !cup_active && !ir_spin_active
+#endif
+        ) {
             lift_wait = (u32)track_trial_lift_ms;
             land_wait = (u32)track_trial_land_ms;
             sweep_settle = CM530_LAP_FOLLOW_SETTLE_MS;
@@ -2025,6 +2366,25 @@ static void run_ir_spin(int direction)
 }
 #endif
 
+#ifdef CM530_FIELD_PROBE
+static void run_cup_probe(void)
+{
+    if (!stance_ready || !cup_calibrated) {
+        TX("CUP requires home o and fresh j/m calibration.\r\n");
+        return;
+    }
+    cup_steps = cup_reverse = cup_turn = cup_hits = cup_edge = cup_edges_without_advance = cup_started = 0U;
+    cup_direction = 1;
+    cup_active = track_active = 1;
+    track_stop = 0;
+    TX("CUP probe started; q stops.\r\n");
+    while (!track_stop && stance_ready)
+        step_once(0, 0);
+    cup_active = track_active = 0;
+    TX("CUP probe ended.\r\n");
+}
+#endif
+
 static void run_track(void)
 {
     if (!stance_ready) {
@@ -2040,7 +2400,16 @@ static void run_track(void)
     track_last_right_travel = TRACK_TRAVEL;
     track_previous_edge_side = 0;
     track_motion_hint = 0;
-#ifdef CM530_LAP_IR_SPIN
+#ifdef CM530_TRACK_QUICK_RELOSS
+    track_verify_steps = track_quick_losses = 0U;
+#endif
+#ifdef CM530_TRACK_CORNER_SCAN
+    track_scan_steps = 0U;
+    track_scan_direction = 0;
+    track_recovery_direction = 0;
+    track_error_count = track_error_next = 0U;
+#endif
+#if defined(CM530_LAP_IR_SPIN) && !defined(CM530_TRACK_ADAPTIVE_FOLLOW)
     recent_pivot_steps = 0U;
 #endif
 #ifdef CM530_V16_RESIDUAL
@@ -2048,7 +2417,7 @@ static void run_track(void)
     track_last_left_travel = track_trial_stride;
     track_last_right_travel = track_trial_stride;
     TX(track_residual_enabled ? "PPO ON" : "PPO OFF");
-#ifdef CM530_LAP_IR_SPIN
+#if defined(CM530_LAP_IR_SPIN) && !defined(CM530_TRACK_ADAPTIVE_FOLLOW)
     TX(confirm_reverse_pivot ? " reverse confirm ON" : " reverse confirm OFF");
 #endif
     TX(" follow stride ");
@@ -2057,6 +2426,10 @@ static void run_track(void)
     TXD((word)track_trial_lift_ms);
     TX("/");
     TXD((word)track_trial_land_ms);
+#ifdef CM530_TRACK_TUNABLE_DEADBAND
+    TX(" straight deadband pp ");
+    TXD((word)track_deadband);
+#endif
 #ifdef CM530_LAP_FOLLOW_SETTLE_MS
     TX(" follow settle ms ");
     TXD(CM530_LAP_FOLLOW_SETTLE_MS);

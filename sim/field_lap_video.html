@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LONG-36 실물 주행 복원</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#111923;color:#edf6fb}
+body{max-width:1050px;margin:0 auto;padding:18px}
+h1{margin:0 0 6px;font-size:clamp(1.5rem,4vw,2.4rem)} h2{margin:0 0 8px;font-size:1rem}
+p{margin:6px 0 12px;color:#bed0dc} a{color:#80e3da} .status{margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+figure{margin:0;padding:12px;border:1px solid #3a4c5a;border-radius:8px;background:#182532}
+.media{position:relative;max-width:420px;margin:auto}
+video,img{display:block;width:100%;height:auto;border-radius:4px}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+figcaption{margin-top:8px;color:#bed0dc;font-size:.85rem}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+button{background:#28495b;color:white;padding:7px 13px;border:1px solid #557582;border-radius:5px;cursor:pointer;font:inherit}
+input[type=range]{flex:1;min-width:160px;accent-color:#55dfce}
+.details{margin-top:15px;font-size:.9rem}
+@media(max-width:610px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title">실물 주행 복원</h1>
+<p id="stats"></p>
+<p id="lap-summary" hidden></p>
+<div class="controls">
+<button id="play" type="button">재생</button><button id="corner" type="button">후반 코너로</button>
+<label for="seek">영상 시간</label><input id="seek" type="range" min="0" step="0.1" value="0">
+<output id="time">0.0초</output>
+</div>
+<div class="grid">
+<figure><h2>실물 영상 · AprilTag 0</h2><div class="media"><video id="video" playsinline preload="metadata" muted></video><canvas id="tag"></canvas></div>
+<figcaption id="status">영상 불러오는 중</figcaption></figure>
+<figure><h2>고정 시점에서 본 주행 궤적</h2><div class="media"><img src="map.jpg" alt="고정 시점으로 합성한 트랙 바닥"><canvas id="map"></canvas></div>
+<figcaption>청록색은 직접 검출, 주황색 점선은 짧은 광학흐름 추적입니다. 점 위의 짧은 선은 몸체 태그의 가로축입니다.</figcaption></figure>
+</div>
+<p class="details"><span id="registration">바닥 특징점으로 카메라 움직임을 보정했습니다.</span> 위쪽으로 돌출된 태그를 투영한 도면이므로 위치는 참고용 픽셀 좌표입니다.
+콘솔 IR과 영상의 시간 동기화 정보는 없습니다. <a href="trajectory.csv" download>궤적 CSV</a> · <a href="trajectory.json" download>검출 JSON</a> <a id="decisions" href="decisions.csv" download hidden>· 조향 로그 CSV</a></p>
+</main>
+<script id="trajectory-data" type="application/json">__TRAJECTORY__</script>
+<script>
+const video = document.querySelector('#video');
+const tag = document.querySelector('#tag');
+const map = document.querySelector('#map');
+const seek = document.querySelector('#seek');
+const button = document.querySelector('#play');
+const time = document.querySelector('#time');
+const status = document.querySelector('#status');
+const data = JSON.parse(document.querySelector('#trajectory-data').textContent);
+const samples = data.samples;
+document.querySelector('#decisions').hidden = !data.has_decisions;
+if (data.capture_time) {
+  document.title = data.capture_time + ' · 실물 주행 복원';
+  document.querySelector('#title').textContent = document.title;
+}
+if (data.lap) {
+  const row = document.querySelector('#lap-summary');
+  row.hidden = false;
+  row.textContent = '영상 기준 약 ' + data.lap.seconds.toFixed(1) + '초 · 같은 방향으로 기준선 통과 ' +
+    data.lap.start.toFixed(1) + ' → ' + data.lap.finish.toFixed(1) + '초' +
+    (data.logged_seconds ? ' · 수기 기록 ' + data.logged_seconds + '초' : '');
+}
+if (data.floor_registered) document.querySelector('#registration').textContent =
+  '바닥 태그 ' + data.floor_ids.join('·') + '로 평면을 보정했습니다. 태그로 보정한 프레임 ' + data.floor_registered + '개.';
+video.src = __VIDEO__;
+for (const canvas of [tag,map]) {
+  canvas.width = data.width;
+  canvas.height = data.height;
+}
+document.querySelector('#stats').textContent =
+  data.source + ' · 태그 0 직접 검출 ' + data.body_detected + '/' + samples.length + ' 프레임 · 짧은 추적 ' +
+  data.flow_tracked + ' 프레임 · 카메라 보정 궤적 ' +
+  data.mapped + '점 · 검출 태그 ID ' + Object.keys(data.ids).join(', ');
+const imageCtx = tag.getContext('2d');
+const mapCtx = map.getContext('2d');
+function draw() {
+  const t = video.currentTime;
+  if (document.activeElement !== seek) seek.value = t;
+  time.textContent = t.toFixed(1) + '초';
+  let nearest = samples[0];
+  for (const row of samples) {
+    if (Math.abs(row.t - t) < Math.abs(nearest.t - t)) nearest = row;
+    if (row.t > t + .25) break;
+  }
+  imageCtx.clearRect(0, 0, data.width, data.height);
+  if (nearest.tag && Math.abs(nearest.t - t) <= .25) {
+    imageCtx.beginPath();
+    nearest.tag.forEach(([x,y], index) => index ? imageCtx.lineTo(x,y) : imageCtx.moveTo(x,y));
+    imageCtx.closePath();
+    imageCtx.strokeStyle = nearest.source === 'flow' ? '#ffad52' : '#21ffcd';
+    imageCtx.lineWidth = 3;
+    imageCtx.stroke();
+    const [x,y] = nearest.tag[0];
+    imageCtx.fillStyle = '#002a23';
+    imageCtx.fillRect(x, y - 24, 54, 23);
+    imageCtx.fillStyle = 'white';
+    imageCtx.font = '16px system-ui';
+    imageCtx.fillText(nearest.source === 'flow' ? 'FLOW' : 'TAG 0', x + 4, y - 7);
+    const label = nearest.source === 'flow' ? '광학흐름 추적' : '태그 0 직접 검출';
+    status.textContent = label + (nearest.map ? ' · 고정 시점 보정 완료' : ' · 이 시점의 카메라 보정 누락');
+  } else status.textContent = '이 시점의 태그 0 검출 없음';
+  mapCtx.clearRect(0, 0, data.width, data.height);
+  if (data.lap) {
+    const [left,right,y] = data.lap.gate;
+    mapCtx.beginPath();
+    mapCtx.moveTo(left,y);
+    mapCtx.lineTo(right,y);
+    mapCtx.strokeStyle = '#624bb5';
+    mapCtx.lineWidth = 3;
+    mapCtx.stroke();
+  }
+  let previous = null;
+  for (const row of samples) {
+    if (row.t > t + .125) break;
+    if (!row.map) {
+      previous = null;
+      continue;
+    }
+    if (previous) {
+      const tracked = previous.source === 'flow' || row.source === 'flow';
+      mapCtx.beginPath();
+      mapCtx.moveTo(...previous.map);
+      mapCtx.lineTo(...row.map);
+      mapCtx.strokeStyle = tracked ? '#a95c13' : '#006d63';
+      mapCtx.setLineDash(tracked ? [3, 3] : []);
+      mapCtx.lineWidth = 3;
+      mapCtx.stroke();
+    }
+    previous = row;
+  }
+  mapCtx.setLineDash([]);
+  if (nearest.map) {
+    mapCtx.beginPath();
+    mapCtx.arc(...nearest.map, 8, 0, 2 * Math.PI);
+    mapCtx.fillStyle = '#00aa93';
+    mapCtx.fill();
+    mapCtx.strokeStyle = 'white';
+    mapCtx.stroke();
+    if (nearest.heading != null) {
+      const heading = nearest.heading * Math.PI / 180;
+      const [x,y] = nearest.map;
+      mapCtx.beginPath();
+      mapCtx.moveTo(x, y);
+      mapCtx.lineTo(x + 22 * Math.cos(heading), y + 22 * Math.sin(heading));
+      mapCtx.strokeStyle = '#00544d';
+      mapCtx.lineWidth = 4;
+      mapCtx.stroke();
+    }
+  }
+}
+function tick() {
+  if (video.paused || video.ended) return;
+  draw();
+  requestAnimationFrame(tick);
+}
+button.addEventListener('click', () => video.paused ? video.play() : video.pause());
+video.addEventListener('play', () => { button.textContent = '정지'; tick(); });
+video.addEventListener('pause', () => { button.textContent = '재생'; draw(); });
+video.addEventListener('loadedmetadata', () => { seek.max = video.duration; draw(); });
+video.addEventListener('seeked', draw);
+seek.addEventListener('input', () => { video.currentTime = Number(seek.value); draw(); });
+const inspect = document.querySelector('#corner');
+if (data.inspect_at != null) inspect.textContent = data.inspect_label ?? '확인 구간으로';
+inspect.addEventListener('click', () => { video.currentTime = Math.min(data.inspect_at ?? 78, video.duration); });
+</script>
+</body>
+</html>

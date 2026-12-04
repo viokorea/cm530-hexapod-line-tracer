@@ -29,6 +29,20 @@ LEADERBOARD_PROFILES = {
     "lap-r3-b-36-auto": (-12, 36, 70, 70, 25, 18, 56, 22),
 }
 LAP_PROFILES.update({name: values[:4] for name, values in LEADERBOARD_PROFILES.items()})
+FIELD_PROBE_PROFILE = "lap-r1-field-probe"
+LAP_PROFILES[FIELD_PROBE_PROFILE] = LEADERBOARD_PROFILES["lap-r1-long-36-auto"][:4]
+STRAIGHT_PROBE_PROFILE = "lap-b-straight-guard"
+LAP_PROFILES[STRAIGHT_PROBE_PROFILE] = LAP_PROFILES["lap-b-ir-spin"]
+FIXED_IR_PROFILE = "lap-b-straight-guard-fixed-ir"
+LAP_PROFILES[FIXED_IR_PROFILE] = LAP_PROFILES[STRAIGHT_PROBE_PROFILE]
+TUNABLE_IR_PROFILE = "lap-b-straight-guard-tune"
+LAP_PROFILES[TUNABLE_IR_PROFILE] = LAP_PROFILES[FIXED_IR_PROFILE]
+ADAPTIVE_IR_PROFILE = "lap-b-straight-guard-adaptive"
+LAP_PROFILES[ADAPTIVE_IR_PROFILE] = LAP_PROFILES[TUNABLE_IR_PROFILE]
+CORNER_RETRY_PROFILE = "lap-b-straight-guard-corner"
+LAP_PROFILES[CORNER_RETRY_PROFILE] = LAP_PROFILES[ADAPTIVE_IR_PROFILE]
+CORNER_SCAN_PROFILE = "lap-b-straight-guard-corner-scan"
+LAP_PROFILES[CORNER_SCAN_PROFILE] = LAP_PROFILES[CORNER_RETRY_PROFILE]
 LAP_AUTOSTART_PROFILES = {
     "lap-base-auto": "lap-base",
     "lap-low-home-auto": "lap-low-home-final",
@@ -148,10 +162,12 @@ def build(sdk: Path, winarm: Path, output: Path, profile: str) -> None:
                     f"#define CM530_LAP_LIFT_WAIT_MS {lift}\n"
                     f"#define CM530_LAP_LAND_WAIT_MS {land}\n"
                 ).encode("ascii")
-            if lap_profile in ("lap-low-home-final", "lap-low-long", "lap-extreme-116", "lap-b-ir-spin"):
+            if lap_profile in ("lap-low-home-final", "lap-low-long", "lap-extreme-116", "lap-b-ir-spin",
+                               STRAIGHT_PROBE_PROFILE):
                 defines += b"#define CM530_LAP_FINAL_IR 1\n"
-            if lap_profile in LEADERBOARD_PROFILES:
-                settle, correction, pivot, gap = LEADERBOARD_PROFILES[lap_profile][4:]
+            ranked_profile = "lap-r1-long-36-auto" if lap_profile == FIELD_PROBE_PROFILE else lap_profile
+            if ranked_profile in LEADERBOARD_PROFILES:
+                settle, correction, pivot, gap = LEADERBOARD_PROFILES[ranked_profile][4:]
                 defines += (
                     "#define CM530_LAP_FINAL_IR 1\n"
                     f"#define CM530_LAP_FOLLOW_SETTLE_MS {settle}U\n"
@@ -159,8 +175,25 @@ def build(sdk: Path, winarm: Path, output: Path, profile: str) -> None:
                     f"#define TRACK_CORNER_TRAVEL {pivot}\n"
                     f"#define CM530_LAP_IR_SPACING_MM {gap}U\n"
                 ).encode("ascii")
-            if lap_profile == "lap-b-ir-spin":
+            if lap_profile in ("lap-b-ir-spin", FIELD_PROBE_PROFILE, STRAIGHT_PROBE_PROFILE, FIXED_IR_PROFILE,
+                               TUNABLE_IR_PROFILE, ADAPTIVE_IR_PROFILE, CORNER_RETRY_PROFILE, CORNER_SCAN_PROFILE):
                 defines += b"#define CM530_LAP_IR_SPIN 1\n"
+            if lap_profile in (FIELD_PROBE_PROFILE, STRAIGHT_PROBE_PROFILE, FIXED_IR_PROFILE, TUNABLE_IR_PROFILE,
+                               ADAPTIVE_IR_PROFILE, CORNER_RETRY_PROFILE, CORNER_SCAN_PROFILE):
+                defines += b"#define CM530_STRAIGHT_GUARD 1\n"
+            if lap_profile in (FIXED_IR_PROFILE, TUNABLE_IR_PROFILE, ADAPTIVE_IR_PROFILE,
+                               CORNER_RETRY_PROFILE, CORNER_SCAN_PROFILE):
+                defines += b"#define CM530_IR_SWEEP_CALIBRATION 1\n"
+            if lap_profile in (TUNABLE_IR_PROFILE, ADAPTIVE_IR_PROFILE, CORNER_RETRY_PROFILE, CORNER_SCAN_PROFILE):
+                defines += b"#define CM530_TRACK_TUNABLE_DEADBAND 1\n"
+            if lap_profile in (ADAPTIVE_IR_PROFILE, CORNER_RETRY_PROFILE, CORNER_SCAN_PROFILE):
+                defines += b"#define CM530_TRACK_ADAPTIVE_FOLLOW 1\n"
+            if lap_profile in (CORNER_RETRY_PROFILE, CORNER_SCAN_PROFILE):
+                defines += b"#define CM530_TRACK_QUICK_RELOSS 1\n"
+            if lap_profile == CORNER_SCAN_PROFILE:
+                defines += b"#define CM530_TRACK_CORNER_SCAN 1\n"
+            if lap_profile == FIELD_PROBE_PROFILE:
+                defines += b"#define CM530_FIELD_PROBE 1\n"
             if profile == "v16-autostart" or profile in LAP_AUTOSTART_PROFILES or profile in LEADERBOARD_PROFILES:
                 defines += b"#define CM530_V16_AUTOSTART 1\n"
             main_source.write_bytes(defines + source.read_bytes())
